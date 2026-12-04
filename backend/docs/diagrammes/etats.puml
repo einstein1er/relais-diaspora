@@ -1,0 +1,26 @@
+@startuml mission
+[*] --> assigned
+assigned --> in_progress : fonds sequestres
+assigned --> cancelled
+in_progress --> proof_uploaded : photo du recu
+proof_uploaded --> en_route
+en_route --> delivered : code de remise
+delivered --> confirmed : client confirme
+confirmed --> [*]
+cancelled --> [*]
+@enduml
+
+@startuml paiement
+[*] --> initiated
+initiated --> awaiting_funds
+awaiting_funds --> escrowed : webhook signe
+awaiting_funds --> failed
+escrowed --> payout_sent : client valide la remise
+escrowed --> disputed : contestation
+escrowed --> refunded : annulation
+payout_sent --> awaiting_confirmation
+awaiting_confirmation --> closed : intervenant confirme
+awaiting_confirmation --> disputed : non recu apres 72 h
+disputed --> closed : responsable verse
+disputed --> refunded : responsable rembourse
+@enduml
