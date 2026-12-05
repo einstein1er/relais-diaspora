@@ -1,13 +1,17 @@
 <?php
+
 namespace App\Modules\Payment\Infrastructure\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\{BelongsTo, HasMany, HasOne};
 
 class Dispute extends Model
 {
-    protected $table = 'disputes';
-    protected $guarded = [];
     public $timestamps = false;
-    public function payment(): BelongsTo { return $this->belongsTo(Payment::class); }
+
+    protected $fillable = [
+        'payment_id', 'opened_by', 'reason', 'opened_from_state',
+        'status', 'decision', 'decided_by', 'decision_note', 'decided_at',
+    ];
+
+    protected $casts = ['decided_at' => 'datetime'];
 }
