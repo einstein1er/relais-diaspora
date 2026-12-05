@@ -1,13 +1,25 @@
 <?php
+
 namespace App\Modules\Identity\Infrastructure\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\{BelongsTo, HasMany, HasOne};
 
 class ProviderProfile extends Model
 {
-    protected $table = 'provider_profiles';
-    protected $guarded = [];
+    protected $fillable = [
+        'user_id', 'kind', 'documents',
+        'validated_by', 'validated_at', 'rejection_reason',
+    ];
 
-    public function user(): BelongsTo { return $this->belongsTo(User::class); }
+    protected $attributes = [
+        'kind' => 'individual',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'documents' => 'array',
+            'validated_at' => 'datetime',
+        ];
+    }
 }
