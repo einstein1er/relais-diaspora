@@ -31,9 +31,6 @@ services:
     networks:
       - backend
       - data
-    ports:
-      - "5432:5432"
-
   redis:
     image: redis:7-alpine
     container_name: relais-redis
@@ -41,9 +38,6 @@ services:
     networks:
       - backend
       - data
-    ports:
-      - "6379:6379"
-
   mailpit:
     image: axllent/mailpit:latest
     container_name: relais-mailpit
