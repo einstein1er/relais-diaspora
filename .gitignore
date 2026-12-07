@@ -8,3 +8,7 @@ node_modules/
 .idea/
 backend/storage/app/private/
 *.pem
+
+# Outils locaux (binaires de démo, trop lourds pour git)
+tools/cloudflared.exe
+tools/livekit/
