@@ -12,7 +12,7 @@ class MissionResource extends JsonResource
         $isClient = $request->user()?->id === $this->client_id;
         return [
             'id' => $this->id,
-            'state' => $this->state->value,
+            'state' => $this->state?->value ?? $this->state,
             'request' => [
                 'id' => $this->request->id, 'type' => $this->request->type, 'title' => $this->request->title,
                 'location_text' => $this->request->location_text,
@@ -22,12 +22,12 @@ class MissionResource extends JsonResource
             'client' => new UserPublicResource($this->client),
             'provider' => new UserPublicResource($this->provider),
             'price_xof' => $this->offer->price_xof,
-            'delivery_code' => $isClient && ! $this->delivery_code_used_at ? Crypt::decryptString($this->delivery_code_enc) : null,
+            'delivery_code' => ($isClient && $this->state?->value === 'in_progress' && ! $this->delivery_code_used_at) ? Crypt::decryptString($this->delivery_code_enc) : null,
             'steps' => $this->steps->map(fn ($s) => [
                 'state' => $s->state, 'note' => $s->note, 'at' => $s->created_at,
                 'proofs' => $s->proofs->map(fn ($p) => ['id' => $p->id, 'url' => url("/api/v1/proofs/{$p->id}")]),
             ]),
-            'payment_state' => $this->payment?->state->value,
+            'payment_state' => $this->payment?->state?->value ?? $this->payment?->state,
         ];
     }
 }
