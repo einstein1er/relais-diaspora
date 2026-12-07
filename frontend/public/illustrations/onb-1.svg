@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220">
+  <!-- Illustration : course / livraison -->
+  <!-- route pointillée -->
+  <path d="M40 170 C 90 120, 120 60, 180 60 S 250 120, 280 80" fill="none" stroke="#E8A33D" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 14"/>
+  <!-- point de départ -->
+  <circle cx="40" cy="170" r="10" fill="#1F7A5A"/>
+  <circle cx="40" cy="170" r="4" fill="#FBF5EA"/>
+  <!-- point d'arrivée : pin -->
+  <g transform="translate(268 40)">
+    <path d="M12 0a12 12 0 0 0-12 12c0 9 12 20 12 20s12-11 12-20A12 12 0 0 0 12 0z" fill="#C4583A"/>
+    <circle cx="12" cy="12" r="5" fill="#FBF5EA"/>
+  </g>
+  <!-- colis -->
+  <g transform="translate(140 120)">
+    <rect x="0" y="0" width="64" height="52" rx="8" fill="#E8A33D"/>
+    <path d="M0 10 L32 34 L64 10" fill="none" stroke="#1B2A4A" stroke-width="4"/>
+    <rect x="26" y="10" width="12" height="30" fill="#1B2A4A" opacity="0.85"/>
+  </g>
+  <!-- soleil décoratif -->
+  <circle cx="290" cy="180" r="14" fill="#E8A33D" opacity="0.5"/>
+</svg>
