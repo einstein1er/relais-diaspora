@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Card } from '@/components/Card'
 import { Button } from '@/components/Button'
 import { Input } from '@/components/Input'
+import { PasswordInput } from '@/components/PasswordInput'
 import { useAuth } from '@/lib/auth'
 import { ApiError } from '@/api'
 import { useToast } from '@/components/Toast'
@@ -75,9 +76,8 @@ export default function LoginPage() {
             placeholder="vous@exemple.com"
             error={errors.email}
           />
-          <Input
+          <PasswordInput
             label="Mot de passe"
-            type="password"
             autoComplete="current-password"
             required
             value={password}

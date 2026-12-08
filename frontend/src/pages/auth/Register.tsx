@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Card } from '@/components/Card'
 import { Button } from '@/components/Button'
 import { Input } from '@/components/Input'
+import { PasswordInput } from '@/components/PasswordInput'
 import { useAuth } from '@/lib/auth'
 import { ApiError } from '@/api'
 import { useToast } from '@/components/Toast'
@@ -97,8 +98,8 @@ export default function RegisterPage() {
           <Input label="Pseudonyme" required value={form.pseudo} onChange={set('pseudo')} placeholder="Ex. Afi_M" error={errors.pseudo} autoComplete="nickname" />
           <Input label="E-mail" type="email" required value={form.email} onChange={set('email')} placeholder="vous@exemple.com" error={errors.email} autoComplete="email" />
           <Input label="Téléphone" type="tel" required value={form.phone} onChange={set('phone')} placeholder="Ex. 90 00 00 00" error={errors.phone} autoComplete="tel" hint="Jamais affiché aux autres utilisateurs." />
-          <Input label="Mot de passe" type="password" required value={form.password} onChange={set('password')} placeholder="8 caractères minimum" error={errors.password} autoComplete="new-password" />
-          <Input label="Confirmer le mot de passe" type="password" required value={form.confirm} onChange={set('confirm')} placeholder="••••••••" error={errors.confirm} autoComplete="new-password" />
+          <PasswordInput label="Mot de passe" required value={form.password} onChange={set('password')} placeholder="8 caractères minimum" error={errors.password} autoComplete="new-password" />
+          <PasswordInput label="Confirmer le mot de passe" required value={form.confirm} onChange={set('confirm')} placeholder="••••••••" error={errors.confirm} autoComplete="new-password" />
           <Button type="submit" size="lg" className="w-full" loading={loading}>
             {role === 'provider' ? 'Créer mon compte intervenant' : 'Créer mon compte'}
           </Button>
