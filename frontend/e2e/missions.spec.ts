@@ -1,4 +1,5 @@
 import { test } from '@playwright/test'
+import { seedApp, loginAs } from './helpers'
 const accounts = [
   ['afi@example.com', '/app/missions'],
   ['kossi@example.com', '/app/missions'],
@@ -6,16 +7,8 @@ const accounts = [
 ]
 for (const [email, path] of accounts) {
   test(`missions ${email}`, async ({ page }) => {
-    await page.goto('http://localhost:5174/connexion')
-    await page.evaluate(async () => {
-      localStorage.clear(); sessionStorage.clear()
-      await new Promise((r) => { const q = indexedDB.deleteDatabase('relais-offline'); q.onsuccess = q.onerror = q.onblocked = () => r(null) })
-    })
-    await page.reload()
-    await page.getByLabel(/e-mail|email/i).fill(email)
-    await page.getByLabel(/mot de passe/i).fill('demo')
-    await page.getByRole('button', { name: /connecter/i }).click()
-    await page.waitForURL('**/app**', { timeout: 8000 })
+    await seedApp(page)
+    await loginAs(page, email)
     await page.goto(`http://localhost:5174${path}`)
     await page.waitForTimeout(2500)
     const err = await page.locator('text=Impossible de charger').count()

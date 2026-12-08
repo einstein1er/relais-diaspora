@@ -1,12 +1,10 @@
 import { test, expect, type BrowserContext } from '@playwright/test'
+import { seedApp, loginAs } from './helpers'
 
 async function loginFresh(context: BrowserContext, email: string) {
   const page = await context.newPage()
-  await page.goto('http://localhost:5174/connexion')
-  await page.getByLabel(/e-mail|email/i).fill(email)
-  await page.getByLabel(/mot de passe/i).fill('demo')
-  await page.getByRole('button', { name: /connecter/i }).click()
-  await page.waitForURL('**/app**', { timeout: 8000 })
+  await seedApp(page)
+  await loginAs(page, email)
   return page
 }
 

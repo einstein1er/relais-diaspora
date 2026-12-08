@@ -1,15 +1,8 @@
 import { test, expect } from '@playwright/test'
+import { seedApp, loginAs } from './helpers'
 test('plus d overflow horizontal', async ({ page }) => {
-  await page.goto('http://localhost:5174/connexion')
-  await page.evaluate(async () => {
-    localStorage.clear(); sessionStorage.clear()
-    await new Promise((r) => { const q = indexedDB.deleteDatabase('relais-offline'); q.onsuccess = q.onerror = q.onblocked = () => r(null) })
-  })
-  await page.reload()
-  await page.getByLabel(/e-mail|email/i).fill('afi@example.com')
-  await page.getByLabel(/mot de passe/i).fill('demo')
-  await page.getByRole('button', { name: /connecter/i }).click()
-  await page.waitForURL('**/app**', { timeout: 8000 })
+  await seedApp(page)
+  await loginAs(page, 'afi@example.com')
   await page.goto('http://localhost:5174/app/missions/1')
   await page.waitForTimeout(2000)
   const docW = await page.evaluate(() => document.documentElement.scrollWidth)

@@ -1,11 +1,9 @@
 import { test } from '@playwright/test'
+import { seedApp, loginAs } from './helpers'
 test('missions après login', async ({ page }) => {
   page.on('pageerror', e => console.log('PAGEERROR:', String(e).slice(0,200)))
-  await page.goto('http://localhost:5174/connexion')
-  await page.getByLabel(/e-mail|email/i).fill('afi@example.com')
-  await page.getByLabel(/mot de passe/i).fill('demo')
-  await page.getByRole('button', { name: /connecter/i }).click()
-  await page.waitForURL('**/app**', { timeout: 8000 })
+  await seedApp(page)
+  await loginAs(page, 'afi@example.com')
   await page.goto('http://localhost:5174/app/missions')
   await page.waitForTimeout(2000)
   console.log('URL:', page.url())

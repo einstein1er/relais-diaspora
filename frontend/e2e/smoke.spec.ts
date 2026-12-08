@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { seedApp, loginAs } from './helpers'
 
 /**
  * Parcours de fumée : onboarding → connexion démo → tableau de bord.
@@ -17,10 +18,9 @@ test('onboarding → connexion → tableau de bord client', async ({ page }) => 
   await page.getByRole('link', { name: 'Se connecter' }).click()
   await expect(page).toHaveURL(/\/connexion/)
 
-  // Compte démo client : n'importe quel mot de passe accepté en mode mocks
-  await page.getByLabel('E-mail').fill('afi@example.com')
-  await page.getByLabel('Mot de passe').fill('demo')
-  await page.getByRole('button', { name: 'Se connecter' }).click()
+  // Compte client seedé par le helper e2e
+  await seedApp(page)
+  await loginAs(page, 'afi@example.com')
 
   await expect(page).toHaveURL(/\/app/)
   await expect(page.getByRole('heading', { name: 'Afi_M' })).toBeVisible()
