@@ -15,29 +15,107 @@ export interface User {
   status: UserStatus
   avatar_url?: string | null
   created_at?: string
+  /** Permissions explicites — admin a tout par défaut ; un responsable ne voit que ses rubriques (CDC §4-5). */
+  permissions?: string[]
+  /** Hash du mot de passe (mock uniquement — le vrai hash est côté backend). */
+  password_hash?: string
 }
 
 export type RequestType = 'course' | 'service' | 'house' | 'construction'
 export type RequestState = 'published' | 'assigned' | 'in_progress' | 'completed' | 'cancelled'
 
+/** Types de véhicules pour les courses (CDC §10). */
+export type VehicleType = 'zemidjan' | 'kekeh' | 'taxi'
+
+/** Grille tarifaire configurable par l'admin (CDC §11/§13). */
+export interface VehicleTariff {
+  vehicle: VehicleType
+  label: string
+  /** Fourchettes de référence (FCFA) — le tarif appliqué reste dans la fourchette. */
+  pickup_min: number
+  pickup_max: number
+  perkm_min: number
+  perkm_max: number
+  /** Tarifs effectivement appliqués (choisis par l'admin dans les fourchettes). */
+  pickup_applied: number
+  perkm_applied: number
+  enabled: boolean
+}
+
+/** Historique des modifications de tarifs (CDC §13). */
+export interface TariffChange {
+  at: string
+  vehicle: VehicleType
+  field: 'pickup_applied' | 'perkm_applied' | 'enabled'
+  old_value: number | boolean
+  new_value: number | boolean
+  by: string
+}
+
+/** Abonnement de la plateforme — essai 15 jours (CDC §8). */
+export interface SubscriptionInfo {
+  started_at: string
+  ends_at: string
+  status: 'trial' | 'active' | 'expired' | 'cancelled'
+}
+
+/** Entrée du journal d'activité (CDC §25). */
+export interface ActivityEntry {
+  at: string
+  user_id: number | null
+  action: string
+  detail: string
+}
+
+/** Taux de commission configurables par l'admin (CDC §14). */
+export interface CommissionConfig {
+  platform_pct: number
+  provider_pct: number
+}
+
+/** Décomposition du prix d'une course (CDC §12) — figée à la commande. */
+export interface RideEstimate {
+  vehicle: VehicleType
+  distance_km: number
+  pickup_xof: number
+  extra_km: number
+  perkm_xof: number
+  total_xof: number
+}
+
 /** Détails propres à chaque type de demande (champ `details` JSON côté API). */
 export interface CourseDetails {
   items: { name: string; quantity?: number; note?: string }[]
   receipt_required?: boolean
+  /** Nom du service catalogue choisi (ex. « Course en véhicule »). */
+  service_label?: string
+  /** Course en véhicule (transport) : véhicule, trajet et tarif figé. */
+  vehicle?: VehicleType
+  departure?: string
+  destination?: string
+  distance_km?: number
+  ride?: RideEstimate
 }
 export interface ServiceDetails {
   category: string
   appointment_at?: string
   report_expected?: boolean
+  /** Nom du service catalogue choisi (ex. « Plomberie »). */
+  service_label?: string
+  /** Demande issue d'un service personnalisé — visible du seul client (CDC §9). */
+  custom_private?: boolean
+  custom_service_id?: number
 }
 export interface HouseDetails {
   period_start?: string
   period_end?: string
   photos_count?: number
+  service_label?: string
 }
 export interface ConstructionDetails {
   milestones: { label: string; amount_xof?: number; paid?: boolean }[]
   dated_proofs?: boolean
+  service_label?: string
 }
 export type RequestDetails = CourseDetails | ServiceDetails | HouseDetails | ConstructionDetails
 
@@ -92,6 +170,72 @@ export interface MissionStep {
   created_at: string
 }
 
+/** Message du chat service personnalisé client↔admin (CDC §9). */
+export interface CustomServiceMessage {
+  from: 'client' | 'admin'
+  text: string
+  at: string
+}
+
+/** Service personnalisé demandé par un client — visible de lui seul (CDC §9). */
+export interface CustomService {
+  id: number
+  client_id: number
+  description: string
+  status: 'open' | 'accepted' | 'refused'
+  price_xof?: number | null
+  admin_note?: string | null
+  messages: CustomServiceMessage[]
+  created_at: string
+}
+
+/** Demande de retrait du portefeuille (CDC — suivi des flux). */
+export interface Withdrawal {
+  id: number
+  user_id: number
+  pseudo: string
+  amount_xof: number
+  status: 'pending' | 'paid' | 'rejected'
+  note?: string | null
+  created_at: string
+}
+
+/** Ligne d'historique du portefeuille. */
+export interface WalletEntry {
+  id: number
+  kind: 'earning' | 'payment' | 'withdrawal' | 'commission'
+  label: string
+  amount_xof: number // positif = crédit, négatif = débit
+  at: string
+  ref?: string
+  /** Décomposition d'un paiement de mission : montant payé par le client,
+   *  commission plateforme et net versé à l'intervenant. */
+  gross_xof?: number
+  platform_xof?: number
+  provider_net_xof?: number
+  /** L'autre partie : intervenant (côté client) ou client (côté intervenant). */
+  actor?: string
+  /** Lien vers le détail de la mission concernée. */
+  link?: string
+}
+
+/** Solde + historique du portefeuille utilisateur. */
+export interface Wallet {
+  balance_xof: number
+  /** Total dépensé (clients) — distinct du solde des intervenants. */
+  spent_xof?: number
+  entries: WalletEntry[]
+}
+
+/** Vue financière globale pour l'admin. */
+export interface FinanceSummary {
+  total_collected_xof: number
+  platform_commission_xof: number
+  provider_net_xof: number
+  pending_withdrawals_xof: number
+  completed_withdrawals_xof: number
+}
+
 export interface Mission {
   id: number
   request: MissionRequest
@@ -135,6 +279,8 @@ export interface Payment {
   created_at?: string
 }
 
+export type ProviderActivity = 'available' | 'busy' | 'offline'
+
 export interface ProviderProfile {
   id: number
   user: Pick<User, 'id' | 'pseudo' | 'avatar_url'>
@@ -142,6 +288,10 @@ export interface ProviderProfile {
   status: 'pending' | 'approved' | 'rejected'
   document_url?: string | null
   rating?: number | null
+  /** Présence : connecté ou non (CDC §6B). */
+  is_online?: boolean
+  /** Activité pro : disponible / en activité / indisponible (CDC §6C). */
+  activity?: ProviderActivity
 }
 
 export interface ModerationAlert {

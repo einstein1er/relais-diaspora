@@ -17,10 +17,20 @@ import type {
   Offer,
   Payment,
   PaymentState,
+  ProviderActivity,
   ProviderProfile,
   RegisterPayload,
   SendMessagePayload,
+  CommissionConfig,
+  CustomService,
+  TariffChange,
   User,
+  UserStatus,
+  Wallet,
+  WalletEntry,
+  Withdrawal,
+  FinanceSummary,
+  VehicleTariff,
 } from '../types'
 import { ApiError } from '../client'
 import { detectContact } from './contact'
@@ -33,8 +43,16 @@ import { livekitToken } from '@/lib/livekitToken'
  * Persisté en localStorage pour survivre aux rechargements.
  */
 
-const LS_KEY = 'relais_mock_db_v2' // v2 : photos de preuve réelles (dataURL)
+const LS_KEY = 'relais_mock_db_v4' // v4 : reset complet — tous les comptes supprimés, admin seul
 const TOKEN_KEY = 'relais_token'
+
+/** Hash simple pour le mock — le vrai hashage est côté backend (bcrypt/argon). */
+const hashPw = (pw: string): string => {
+  let h = 5381
+  for (let i = 0; i < pw.length; i++) h = ((h << 5) + h + pw.charCodeAt(i)) >>> 0
+  return `h${h.toString(16)}`
+}
+const normEmail = (e: string) => e.trim().toLowerCase()
 
 interface DB {
   users: User[]
@@ -44,121 +62,47 @@ interface DB {
   missions: Mission[]
   messages: Record<number, Message[]>
   payments: Payment[]
+  withdrawals: Withdrawal[]
   alerts: ModerationAlert[]
   disputes: Dispute[]
   notifications: AppNotification[]
   reviews: { mission_id: number; rating: number; comment?: string }[]
+  tariffs: VehicleTariff[]
+  tariffHistory: TariffChange[]
+  commission: CommissionConfig
+  subscription: { started_at: string; ends_at: string; status: 'trial' | 'active' | 'expired' | 'cancelled' }
+  activityLog: { at: string; user_id: number | null; action: string; detail: string }[]
+  customServices: CustomService[]
   currentUserId: number | null
   seq: number
 }
 
 const seed = (): DB => {
   const now = Date.now()
-  const iso = (h: number) => new Date(now - h * 3600_000).toISOString()
-
+  // Comptes de démonstration supprimés — l'admin crée les vrais comptes.
+  // L'admin a un vrai mot de passe vérifié (le lien de partage est public).
   const users: User[] = [
-    { id: 1, pseudo: 'Afi_M', email: 'afi@example.com', role: 'client', status: 'active', avatar_url: null },
-    { id: 2, pseudo: 'Kossi_R', email: 'kossi@example.com', role: 'provider', status: 'active', avatar_url: null },
-    { id: 3, pseudo: 'Mawuli_D', email: 'mawuli@example.com', role: 'provider', status: 'active', avatar_url: null },
-    { id: 4, pseudo: 'Essi_G', email: 'essi@example.com', role: 'provider', status: 'active', avatar_url: null },
-    { id: 5, pseudo: 'Komlan_V', email: 'komlan@example.com', role: 'manager', status: 'active', avatar_url: null },
-    { id: 6, pseudo: 'Admin_Relais', email: 'admin@relais.tg', role: 'admin', status: 'active', avatar_url: null },
-  ]
-  const providerProfiles: ProviderProfile[] = [
-    { id: 1, user: { id: 2, pseudo: 'Kossi_R' }, category: 'Courses & livraisons', status: 'approved', rating: 4.8 },
-    { id: 2, user: { id: 3, pseudo: 'Mawuli_D' }, category: 'Services à domicile', status: 'approved', rating: 4.5 },
-    { id: 3, user: { id: 4, pseudo: 'Essi_G' }, category: 'Gardiennage & suivi', status: 'pending', document_url: null, rating: null },
-    { id: 4, user: { id: 7, pseudo: 'Yao_Pending' }, category: 'Construction', status: 'pending', document_url: null, rating: null },
+    { id: 1, pseudo: 'Admin_Relais', email: 'admin@relais.tg', role: 'admin', status: 'active', avatar_url: null, password_hash: hashPw('RelaisAdmin2024') },
   ]
 
-  const requests: MissionRequest[] = [
-    {
-      id: 1, type: 'course', title: 'Course supermarché — Carrefour Lomé',
-      description: 'Faire les courses pour la semaine : riz, huile, légumes, hygiène.',
-      location_text: 'Bè, Lomé', budget_cap_xof: 45000, deadline_at: iso(-48),
-      state: 'published', details: { items: [
-        { name: 'Riz 25kg', quantity: 1 }, { name: 'Huile 5L', quantity: 1 },
-        { name: 'Légumes frais', quantity: 1 }, { name: 'Produits hygiène', quantity: 1 },
-      ], receipt_required: true },
-      client: { id: 1, pseudo: 'Afi_M', avatar_url: null }, offers_count: 3, created_at: iso(-30),
-    },
-    {
-      id: 2, type: 'service', title: 'Plomberie — fuite robinet cuisine',
-      description: 'Le robinet de la cuisine fuit. Intervention rapide souhaitée.',
-      location_text: 'Cococodji, Lomé', budget_cap_xof: 30000, deadline_at: iso(-24),
-      state: 'published', details: { category: 'Plomberie', appointment_at: iso(-24), report_expected: true },
-      client: { id: 1, pseudo: 'Afi_M', avatar_url: null }, offers_count: 2, created_at: iso(-26),
-    },
-    {
-      id: 3, type: 'house', title: 'Garde maison pendant 2 semaines',
-      description: 'Arroser les plantes, aérer, relever le courrier.',
-      location_text: 'Hôpital, Lomé', budget_cap_xof: 60000, deadline_at: iso(-168),
-      state: 'published', details: { period_start: iso(-168), period_end: iso(-24), photos_count: 4 },
-      client: { id: 1, pseudo: 'Afi_M', avatar_url: null }, offers_count: 1, created_at: iso(-200),
-    },
-    {
-      id: 4, type: 'construction', title: 'Suivi construction — villa 2 pièces',
-      description: 'Suivi hebdomadaire du chantier : photos datées, contrôle avancement.',
-      location_text: 'Adidogome, Lomé', budget_cap_xof: 150000, deadline_at: iso(-720),
-      state: 'assigned', details: { milestones: [
-        { label: 'Fondations', amount_xof: 50000, paid: true },
-        { label: 'Élévation', amount_xof: 50000, paid: false },
-        { label: 'Finitions', amount_xof: 50000, paid: false },
-      ], dated_proofs: true },
-      client: { id: 1, pseudo: 'Afi_M', avatar_url: null }, offers_count: 1, created_at: iso(-800),
-    },
-  ]
-
-  const offers: Offer[] = [
-    { id: 1, request_id: 1, provider: { id: 2, pseudo: 'Kossi_R', avatar_url: null, rating: 4.8 }, price_xof: 38000, delay_hours: 24, message: 'Je connais bien les marchés de Lomé.', status: 'pending', created_at: iso(-20) },
-    { id: 2, request_id: 1, provider: { id: 3, pseudo: 'Mawuli_D', avatar_url: null, rating: 4.5 }, price_xof: 42000, delay_hours: 12, message: null, status: 'pending', created_at: iso(-18) },
-    { id: 3, request_id: 1, provider: { id: 4, pseudo: 'Essi_G', avatar_url: null, rating: 4.2 }, price_xof: 40000, delay_hours: 48, message: 'Disponible week-end.', status: 'pending', created_at: iso(-15) },
-    { id: 4, request_id: 2, provider: { id: 2, pseudo: 'Kossi_R', avatar_url: null, rating: 4.8 }, price_xof: 25000, delay_hours: 6, message: null, status: 'pending', created_at: iso(-22) },
-    { id: 5, request_id: 2, provider: { id: 3, pseudo: 'Mawuli_D', avatar_url: null, rating: 4.5 }, price_xof: 28000, delay_hours: 12, message: null, status: 'pending', created_at: iso(-20) },
-    { id: 6, request_id: 3, provider: { id: 3, pseudo: 'Mawuli_D', avatar_url: null, rating: 4.5 }, price_xof: 55000, delay_hours: 168, message: 'Références disponibles.', status: 'pending', created_at: iso(-150) },
-    { id: 7, request_id: 4, provider: { id: 2, pseudo: 'Kossi_R', avatar_url: null, rating: 4.8 }, price_xof: 120000, delay_hours: 720, message: 'Suivi photo chaque semaine.', status: 'accepted', created_at: iso(-700) },
-  ]
-
-  const req4 = requests[3]!
-  const missions: Mission[] = [
-    {
-      id: 1, request: req4, offer: offers[6]!,
-      client: { id: 1, pseudo: 'Afi_M', avatar_url: null },
-      provider: { id: 2, pseudo: 'Kossi_R', avatar_url: null, rating: 4.8 },
-      state: 'proof_uploaded', delivery_code: null,
-      steps: [
-        { id: 1, state: 'in_progress', note: 'Début du suivi — visite initiale faite.', proof_url: null, created_at: iso(-500) },
-        { id: 2, state: 'proof_uploaded', note: 'Photos fondations + élévation en cours.', proof_url: '/proofs/preuve-chantier.svg', created_at: iso(-50) },
-      ],
-      payment: null, created_at: iso(-690),
-    },
-  ]
-
-  const messages: Record<number, Message[]> = {
-    1: [
-      { id: 1, mission_id: 1, sender_id: 1, body: 'Bonjour, pouvez-vous me faire un point sur l\'avancement ?', was_masked: false, created_at: iso(-30) },
-      { id: 2, mission_id: 1, sender_id: 2, body: 'Bonjour Afi, oui — je passe demain matin sur le chantier.', was_masked: false, created_at: iso(-28) },
-    ],
-  }
-
-  const payments: Payment[] = []
-
-  const alerts: ModerationAlert[] = [
-    { id: 1, type: 'contact_detected', level: 'high', user: { id: 4, pseudo: 'Essi_G' }, context: 'Message mission #1', message_preview: ' appelez-moi au 90 12 34 56 ', status: 'open', created_at: iso(-5) },
-    { id: 2, type: 'spam', level: 'low', user: { id: 3, pseudo: 'Mawuli_D' }, context: 'Demande #2', message_preview: ' offres répétitives ', status: 'open', created_at: iso(-40) },
-  ]
-
-  const disputes: Dispute[] = []
-
-  const notifications: AppNotification[] = [
-    { id: 1, user_id: 1, type: 'offer', title: '3 offres reçues', body: 'Course supermarché — comparez les propositions.', link: '/app/demandes/1', read: false, created_at: iso(-8) },
-    { id: 2, user_id: 2, type: 'mission', title: 'Étape déposée', body: 'Afi_M a consulté la preuve photo de la mission villa.', link: '/app/missions/1', read: false, created_at: iso(-50) },
-    { id: 3, user_id: 5, type: 'system', title: '1 compte à valider', body: 'Essi_G attend votre validation.', link: '/app/responsable', read: true, created_at: iso(-20) },
+  // Grille tarifaire des courses (CDC §11) — valeurs appliquées au milieu des fourchettes.
+  const tariffs: VehicleTariff[] = [
+    { vehicle: 'zemidjan', label: 'Zémidjan (moto)', pickup_min: 100, pickup_max: 200, perkm_min: 50, perkm_max: 100, pickup_applied: 150, perkm_applied: 75, enabled: true },
+    { vehicle: 'kekeh', label: 'Tricycle (kékéh)', pickup_min: 200, pickup_max: 300, perkm_min: 100, perkm_max: 150, pickup_applied: 250, perkm_applied: 125, enabled: true },
+    { vehicle: 'taxi', label: 'Taxi (voiture / clim)', pickup_min: 500, pickup_max: 800, perkm_min: 200, perkm_max: 300, pickup_applied: 650, perkm_applied: 240, enabled: true },
   ]
 
   return {
-    users, providerProfiles, requests, offers, missions, messages,
-    payments, alerts, disputes, notifications, reviews: [], currentUserId: null, seq: 100,
+    users, providerProfiles: [], requests: [], offers: [], missions: [], messages: [],
+    payments: [], withdrawals: [], alerts: [], disputes: [], notifications: [], reviews: [],
+    tariffs, tariffHistory: [],
+    commission: { platform_pct: 10, provider_pct: 5 },
+    subscription: {
+      started_at: new Date(now - 5 * 864e5).toISOString(),
+      ends_at: new Date(now + 10 * 864e5).toISOString(),
+      status: 'trial',
+    },
+    activityLog: [], customServices: [], currentUserId: null, seq: 100,
   }
 }
 
@@ -171,6 +115,28 @@ const load = (): DB => {
       db.notifications ??= []
       db.reviews ??= []
       db.disputes ??= []
+      db.tariffs ??= []
+      db.tariffHistory ??= []
+      db.commission ??= { platform_pct: 10, provider_pct: 5 }
+      db.subscription ??= {
+        started_at: new Date(Date.now() - 5 * 864e5).toISOString(),
+        ends_at: new Date(Date.now() + 10 * 864e5).toISOString(),
+        status: 'trial',
+      }
+      // Garde-fou : dates incohérentes (fin avant début) → réinitialisation.
+      if (new Date(db.subscription.ends_at) <= new Date(db.subscription.started_at)) {
+        db.subscription = {
+          started_at: new Date(Date.now() - 5 * 864e5).toISOString(),
+          ends_at: new Date(Date.now() + 10 * 864e5).toISOString(),
+          status: 'trial',
+        }
+      }
+      db.activityLog ??= []
+      db.customServices ??= []
+      db.withdrawals ??= []
+      // Migration : l'admin seed reçoit son mot de passe si la base est ancienne.
+      const admin = db.users.find((u) => u.email === 'admin@relais.tg')
+      if (admin && !admin.password_hash) admin.password_hash = hashPw('RelaisAdmin2024')
       return db
     }
   } catch { /* ignore */ }
@@ -192,6 +158,11 @@ const pushNotif = (db: DB, userId: number | null | undefined, type: AppNotificat
 
 const delay = (ms = 350) => new Promise((r) => setTimeout(r, ms))
 const rid = (db: DB) => ++db.seq
+
+/** Journal d'activité — actions sensibles tracées (CDC §25). */
+const logAction = (db: DB, action: string, detail: string) => {
+  db.activityLog.push({ at: new Date().toISOString(), user_id: db.currentUserId, action, detail })
+}
 
 const currentUser = (db: DB): User => {
   const u = db.users.find((x) => x.id === db.currentUserId)
@@ -234,10 +205,12 @@ export const mockApi: ApiService = {
   async register(p: RegisterPayload) {
     await delay()
     const db = load()
-    if (db.users.some((u) => u.email === p.email)) throw new ApiError(422, 'Cet e-mail est déjà utilisé.', { email: ['E-mail déjà utilisé.'] })
+    const email = normEmail(p.email)
+    if (db.users.some((u) => u.email === email)) throw new ApiError(422, 'Cet e-mail est déjà utilisé.', { email: ['E-mail déjà utilisé.'] })
     const user: User = {
-      id: rid(db), pseudo: p.pseudo, email: p.email, phone: p.phone,
+      id: rid(db), pseudo: p.pseudo, email, phone: p.phone,
       role: p.role === 'provider' ? 'provider' : 'client', status: 'active', avatar_url: null,
+      password_hash: hashPw(p.password),
     }
     if (p.role === 'provider') {
       db.providerProfiles.push({ id: rid(db), user: { id: user.id, pseudo: user.pseudo }, status: 'pending', rating: null })
@@ -245,6 +218,7 @@ export const mockApi: ApiService = {
     db.users.push(user)
     db.currentUserId = user.id
     localStorage.setItem(TOKEN_KEY, `mock-token-${user.id}`)
+    logAction(db, 'account_created', 'Création de compte')
     save(db)
     return { user, token: `mock-token-${user.id}` }
   },
@@ -252,9 +226,15 @@ export const mockApi: ApiService = {
   async login(p: LoginPayload) {
     await delay()
     const db = load()
-    // Comptes démo : n'importe quel mot de passe accepté pour les comptes seedés.
-    const user = db.users.find((u) => u.email === p.email)
+    const email = normEmail(p.email)
+    const user = db.users.find((u) => u.email === email)
     if (!user) throw new ApiError(401, 'Identifiants incorrects.')
+    // Comptes avec mot de passe enregistré (inscription / création admin) : vérification réelle.
+    // Comptes sans hash (seed admin, anciennes fixtures) : tout mot de passe accepté.
+    if (user.password_hash && hashPw(p.password) !== user.password_hash) {
+      throw new ApiError(401, 'Mot de passe incorrect.')
+    }
+    if (user.status === 'suspended') throw new ApiError(403, 'Ce compte est suspendu.')
     db.currentUserId = user.id
     localStorage.setItem(TOKEN_KEY, `mock-token-${user.id}`)
     save(db)
@@ -315,6 +295,7 @@ export const mockApi: ApiService = {
       created_at: new Date().toISOString(),
     }
     db.requests.unshift(req)
+    logAction(db, 'request_created', "Publication d'une demande")
     save(db)
     return req
   },
@@ -380,6 +361,7 @@ export const mockApi: ApiService = {
     pushNotif(db, offer.provider?.id, 'mission', 'Offre acceptée',
       `Votre offre pour « ${req.title} » a été retenue — la mission est créée.`,
       `/app/missions/${mission.id}`)
+    logAction(db, 'mission_assigned', "Attribution d'une mission (offre acceptée)")
     save(db)
     return mission
   },
@@ -544,6 +526,7 @@ export const mockApi: ApiService = {
     }
     db.payments.push(pay)
     m.payment = pay
+    logAction(db, 'payment_created', "Initiation d'un paiement")
     save(db)
     return pay
   },
@@ -633,6 +616,27 @@ export const mockApi: ApiService = {
     return db.providerProfiles.filter((pp) => pp.status === 'pending')
   },
 
+  async setProviderActivity(activity: ProviderActivity) {
+    await delay(150)
+    const db = load()
+    const me = currentUser(db)
+    const pp = db.providerProfiles.find((x) => x.user.id === me.id)
+    if (!pp) throw new ApiError(404, 'Profil intervenant introuvable.')
+    pp.activity = activity
+    pp.is_online = activity !== 'offline'
+    logAction(db, 'provider_activity', `Activité intervenant → ${activity}`)
+    save(db)
+    return pp
+  },
+
+  async listProviders() {
+    await delay(150)
+    const db = load()
+    const me = currentUser(db)
+    if (!isManagerOrAdmin(me)) throw new ApiError(403, 'Réservé à la modération.')
+    return db.providerProfiles
+  },
+
   async approveProvider(id) {
     await delay()
     const db = load()
@@ -641,6 +645,7 @@ export const mockApi: ApiService = {
     const pp = db.providerProfiles.find((x) => x.id === id)
     if (!pp) throw new ApiError(404, 'Profil introuvable.')
     pp.status = 'approved'
+    logAction(db, 'provider_approved', "Validation d'un compte intervenant")
     save(db)
     return pp
   },
@@ -707,6 +712,7 @@ export const mockApi: ApiService = {
       pushNotif(db, m.provider.id, 'dispute', 'Litige résolu', `Le responsable a tranché : ${label}.`, `/app/missions/${m.id}`)
     }
     void note
+    logAction(db, 'dispute_resolved', "Résolution d'un litige")
     save(db)
     return d
   },
@@ -726,5 +732,392 @@ export const mockApi: ApiService = {
     const me = currentUser(db)
     db.notifications.forEach((n) => { if (n.user_id === me.id) n.read = true })
     save(db)
+  },
+
+  // ── Tarification des courses (CDC §10-13) ──────────────────────────────
+
+  async listTariffs() {
+    await delay(150)
+    const db = load()
+    currentUser(db)
+    return db.tariffs
+  },
+
+  async estimateRide(payload) {
+    await delay(150)
+    const db = load()
+    currentUser(db)
+    const t = db.tariffs.find((x) => x.vehicle === payload.vehicle && x.enabled)
+    if (!t) throw new ApiError(422, 'Véhicule indisponible.')
+    const km = Math.max(1, Math.round(payload.distance_km))
+    const extra = Math.max(0, km - 1)
+    const total = t.pickup_applied + extra * t.perkm_applied
+    return {
+      vehicle: t.vehicle,
+      distance_km: km,
+      pickup_xof: t.pickup_applied,
+      extra_km: extra,
+      perkm_xof: t.perkm_applied,
+      total_xof: total,
+    }
+  },
+
+  async updateTariff(vehicle, patch) {
+    await delay()
+    const db = load()
+    const me = currentUser(db)
+    if (me.role !== 'admin') throw new ApiError(403, 'Réservé à l\'administrateur.')
+    const t = db.tariffs.find((x) => x.vehicle === vehicle)
+    if (!t) throw new ApiError(404, 'Véhicule introuvable.')
+    const historyEntry = (field: TariffChange['field'], oldV: number | boolean, newV: number | boolean) =>
+      db.tariffHistory.push({ at: new Date().toISOString(), vehicle, field, old_value: oldV, new_value: newV, by: me.pseudo })
+    if (patch.pickup_applied !== undefined) {
+      if (patch.pickup_applied < t.pickup_min || patch.pickup_applied > t.pickup_max)
+        throw new ApiError(422, `La prise en charge doit rester entre ${t.pickup_min} et ${t.pickup_max} FCFA.`)
+      historyEntry('pickup_applied', t.pickup_applied, patch.pickup_applied)
+      t.pickup_applied = patch.pickup_applied
+    }
+    if (patch.perkm_applied !== undefined) {
+      if (patch.perkm_applied < t.perkm_min || patch.perkm_applied > t.perkm_max)
+        throw new ApiError(422, `Le tarif/km doit rester entre ${t.perkm_min} et ${t.perkm_max} FCFA.`)
+      historyEntry('perkm_applied', t.perkm_applied, patch.perkm_applied)
+      t.perkm_applied = patch.perkm_applied
+    }
+    if (patch.enabled !== undefined) {
+      historyEntry('enabled', t.enabled, patch.enabled)
+      t.enabled = patch.enabled
+    }
+    save(db)
+    return t
+  },
+
+  async listTariffHistory() {
+    await delay(150)
+    const db = load()
+    const me = currentUser(db)
+    if (me.role !== 'admin') throw new ApiError(403, 'Réservé à l\'administrateur.')
+    return [...db.tariffHistory].sort((a, b) => b.at.localeCompare(a.at))
+  },
+
+  // ── Commissions (CDC §14) ──────────────────────────────────────────────
+
+  async getCommissions() {
+    await delay(100)
+    const db = load()
+    currentUser(db)
+    return { ...db.commission }
+  },
+
+  async updateCommissions(patch) {
+    await delay()
+    const db = load()
+    const me = currentUser(db)
+    if (me.role !== 'admin') throw new ApiError(403, 'Réservé à l\'administrateur.')
+    if (patch.platform_pct !== undefined) {
+      if (patch.platform_pct < 0 || patch.platform_pct > 50) throw new ApiError(422, 'Commission plateforme : 0–50 %.')
+      db.commission.platform_pct = patch.platform_pct
+      logAction(db, 'commission_update', `Commission plateforme → ${patch.platform_pct} %`)
+    }
+    if (patch.provider_pct !== undefined) {
+      if (patch.provider_pct < 0 || patch.provider_pct > 50) throw new ApiError(422, 'Part intervenant : 0–50 %.')
+      db.commission.provider_pct = patch.provider_pct
+      logAction(db, 'commission_update', `Part intervenant → ${patch.provider_pct} %`)
+    }
+    save(db)
+    return { ...db.commission }
+  },
+
+  // ── Abonnement 15 jours (CDC §8) ───────────────────────────────────────
+
+  async getSubscription() {
+    await delay(100)
+    const db = load()
+    currentUser(db)
+    return { ...db.subscription }
+  },
+
+  async renewSubscription() {
+    await delay()
+    const db = load()
+    const me = currentUser(db)
+    if (me.role !== 'admin') throw new ApiError(403, 'Réservé à l\'administrateur.')
+    const now = new Date()
+    db.subscription = {
+      started_at: now.toISOString(),
+      ends_at: new Date(now.getTime() + 30 * 864e5).toISOString(),
+      status: 'active',
+    }
+    logAction(db, 'subscription_renew', 'Abonnement renouvelé pour 30 jours')
+    save(db)
+    return { ...db.subscription }
+  },
+
+  // ── Journal d'activité (CDC §25) ───────────────────────────────────────
+
+  async listActivity() {
+    await delay(150)
+    const db = load()
+    const me = currentUser(db)
+    if (!isManagerOrAdmin(me)) throw new ApiError(403, 'Réservé à la modération.')
+    return [...db.activityLog].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 200)
+  },
+
+  // ── Services personnalisés : chat client↔admin (CDC §9) ───────────────
+
+  async listMyCustomServices() {
+    await delay(150)
+    const db = load()
+    const me = currentUser(db)
+    return db.customServices.filter((s) => s.client_id === me.id).sort((a, b) => b.created_at.localeCompare(a.created_at))
+  },
+
+  async createCustomService(description: string) {
+    await delay()
+    const db = load()
+    const me = currentUser(db)
+    if (me.role !== 'client') throw new ApiError(403, 'Réservé aux clients.')
+    if (!description.trim()) throw new ApiError(422, 'Décrivez le service souhaité.')
+    const svc: CustomService = {
+      id: rid(db),
+      client_id: me.id,
+      description: description.trim(),
+      status: 'open',
+      price_xof: null,
+      admin_note: null,
+      messages: [{ from: 'client', text: description.trim(), at: new Date().toISOString() }],
+      created_at: new Date().toISOString(),
+    }
+    db.customServices.push(svc)
+    logAction(db, 'custom_service_created', `Service personnalisé #${svc.id} demandé`)
+    save(db)
+    return svc
+  },
+
+  async listAdminCustomServices() {
+    await delay(150)
+    const db = load()
+    const me = currentUser(db)
+    if (!isManagerOrAdmin(me)) throw new ApiError(403, 'Réservé à l\'administration.')
+    return [...db.customServices].sort((a, b) => b.created_at.localeCompare(a.created_at))
+  },
+
+  async replyCustomService(id, text) {
+    await delay()
+    const db = load()
+    const me = currentUser(db)
+    const svc = db.customServices.find((s) => s.id === id)
+    if (!svc) throw new ApiError(404, 'Service introuvable.')
+    if (me.role === 'client' && svc.client_id !== me.id) throw new ApiError(403, 'Accès refusé.')
+    if (me.role !== 'client' && !isManagerOrAdmin(me)) throw new ApiError(403, 'Action réservée.')
+    svc.messages.push({ from: me.role === 'client' ? 'client' : 'admin', text: text.trim(), at: new Date().toISOString() })
+    save(db)
+    return svc
+  },
+
+  async decideCustomService(id, decision, priceXof, note) {
+    await delay()
+    const db = load()
+    const me = currentUser(db)
+    if (!isManagerOrAdmin(me)) throw new ApiError(403, 'Action réservée à l\'administration.')
+    const svc = db.customServices.find((s) => s.id === id)
+    if (!svc) throw new ApiError(404, 'Service introuvable.')
+    if (decision === 'accept') {
+      if (!priceXof || priceXof <= 0) throw new ApiError(422, 'Prix requis pour accepter.')
+      svc.status = 'accepted'
+      svc.price_xof = priceXof
+      svc.admin_note = note ?? null
+      svc.messages.push({ from: 'admin', text: `Service accepté — prix proposé : ${priceXof.toLocaleString('fr-FR')} FCFA.`, at: new Date().toISOString() })
+      logAction(db, 'custom_service_accepted', `Service personnalisé #${id} accepté à ${priceXof} FCFA`)
+    } else {
+      svc.status = 'refused'
+      svc.admin_note = note ?? null
+      svc.messages.push({ from: 'admin', text: `Service refusé.${note ? ` Motif : ${note}` : ''}`, at: new Date().toISOString() })
+      logAction(db, 'custom_service_refused', `Service personnalisé #${id} refusé`)
+    }
+    save(db)
+    return svc
+  },
+
+  // ── Gestion des comptes — réservé à l'admin (CDC §3-5) ─────────────────
+
+  async listUsers() {
+    await delay(150)
+    const db = load()
+    const me = currentUser(db)
+    if (me.role !== 'admin') throw new ApiError(403, 'Réservé à l\'administrateur.')
+    return [...db.users].sort((a, b) => a.id - b.id)
+  },
+
+  async createUser(p: { pseudo: string; email: string; password: string; role: 'client' | 'provider' | 'manager'; phone?: string }) {
+    await delay()
+    const db = load()
+    const me = currentUser(db)
+    if (me.role !== 'admin') throw new ApiError(403, 'Réservé à l\'administrateur.')
+    if (!p.pseudo.trim() || !p.email.trim() || !p.password) throw new ApiError(422, 'Pseudo, e-mail et mot de passe requis.')
+    const email = normEmail(p.email)
+    if (db.users.some((u) => u.email === email)) throw new ApiError(409, 'Cet e-mail est déjà utilisé.')
+    const user: User = {
+      id: rid(db),
+      pseudo: p.pseudo.trim(),
+      email,
+      phone: p.phone?.trim() || null,
+      role: p.role,
+      status: 'active',
+      avatar_url: null,
+      permissions: p.role === 'manager' ? [] : undefined,
+      password_hash: hashPw(p.password),
+    }
+    db.users.push(user)
+    if (p.role === 'provider') {
+      db.providerProfiles.push({ id: rid(db), user: { id: user.id, pseudo: user.pseudo }, status: 'pending', rating: null, is_online: false, activity: 'offline' })
+    }
+    logAction(db, 'account_created', `Compte ${p.role} créé : ${user.pseudo}`)
+    save(db)
+    return user
+  },
+
+  async setUserStatus(id, status: UserStatus) {
+    await delay()
+    const db = load()
+    const me = currentUser(db)
+    if (me.role !== 'admin') throw new ApiError(403, 'Réservé à l\'administrateur.')
+    if (id === me.id) throw new ApiError(422, 'Vous ne pouvez pas modifier votre propre compte.')
+    const u = db.users.find((x) => x.id === id)
+    if (!u) throw new ApiError(404, 'Utilisateur introuvable.')
+    u.status = status
+    logAction(db, 'account_status', `Compte ${u.pseudo} → ${status}`)
+    save(db)
+    return u
+  },
+
+  async setUserRole(id, role: User['role']) {
+    await delay()
+    const db = load()
+    const me = currentUser(db)
+    if (me.role !== 'admin') throw new ApiError(403, 'Réservé à l\'administrateur.')
+    if (id === me.id) throw new ApiError(422, 'Vous ne pouvez pas modifier votre propre rôle.')
+    const u = db.users.find((x) => x.id === id)
+    if (!u) throw new ApiError(404, 'Utilisateur introuvable.')
+    if (u.role === 'admin') throw new ApiError(422, 'Le rôle administrateur ne peut pas être modifié.')
+    const oldRole = u.role
+    u.role = role
+    if (role === 'provider' && !db.providerProfiles.some((pp) => pp.user.id === u.id)) {
+      db.providerProfiles.push({ id: rid(db), user: { id: u.id, pseudo: u.pseudo }, status: 'pending', rating: null, is_online: false, activity: 'offline' })
+    }
+    if (role === 'manager') u.permissions ??= []
+    logAction(db, 'role_update', `Rôle de ${u.pseudo} : ${oldRole} → ${role}`)
+    save(db)
+    return u
+  },
+
+  async setUserPermissions(id, permissions: string[]) {
+    await delay()
+    const db = load()
+    const me = currentUser(db)
+    if (me.role !== 'admin') throw new ApiError(403, 'Réservé à l\'administrateur.')
+    const u = db.users.find((x) => x.id === id)
+    if (!u) throw new ApiError(404, 'Utilisateur introuvable.')
+    if (u.role !== 'manager') throw new ApiError(422, 'Les permissions ne concernent que les responsables.')
+    u.permissions = permissions
+    logAction(db, 'permissions_update', `Permissions de ${u.pseudo} mises à jour`)
+    save(db)
+    return u
+  },
+
+  // ── Portefeuille & retraits — suivi des flux (CDC §14 + portefeuille) ──
+
+  /** Solde = gains nets des missions terminées − retraits payés. */
+  async getMyWallet() {
+    await delay(150)
+    const db = load()
+    const me = currentUser(db)
+    const entries: WalletEntry[] = []
+    let balance = 0
+    let spent = 0
+    const breakdown = { gross_xof: 0, platform_xof: 0, provider_net_xof: 0 }
+
+    for (const m of db.missions) {
+      const pay = db.payments.find((p) => p.mission_id === m.id)
+      if (!pay || pay.state === 'initiated' || pay.state === 'awaiting_funds') continue
+      const platform = Math.round((pay.amount_xof * db.commission.platform_pct) / 100)
+      const net = pay.amount_xof - platform
+      const at = pay.created_at ?? m.created_at ?? new Date().toISOString()
+      const ref = `MIS-${String(m.id).padStart(4, '0')}`
+      Object.assign(breakdown, { gross_xof: pay.amount_xof, platform_xof: platform, provider_net_xof: net })
+      const svc = m.request.details?.service_label ? `${m.request.details.service_label} · ` : ''
+      if (m.provider.id === me.id) {
+        entries.push({ id: entries.length + 1, kind: 'earning', label: `Prestation — ${svc}${m.request.title}`, amount_xof: net, at, ref, ...breakdown, actor: m.client.pseudo, link: `/app/missions/${m.id}` })
+        if (pay.state === 'closed' || pay.state === 'escrowed' || pay.state === 'payout_sent' || pay.state === 'awaiting_confirmation') balance += net
+      }
+      if (m.client.id === me.id) {
+        entries.push({ id: entries.length + 1, kind: 'payment', label: `Paiement mission — ${svc}${m.request.title}`, amount_xof: -pay.amount_xof, at, ref, ...breakdown, actor: m.provider.pseudo, link: `/app/missions/${m.id}` })
+        spent += pay.amount_xof
+      }
+    }
+    for (const w of db.withdrawals.filter((x) => x.user_id === me.id)) {
+      entries.push({ id: entries.length + 1, kind: 'withdrawal', label: `Retrait ${w.status === 'paid' ? 'payé' : w.status === 'pending' ? 'en attente' : 'refusé'}`, amount_xof: -w.amount_xof, at: w.created_at })
+      if (w.status === 'paid') balance -= w.amount_xof
+    }
+    entries.sort((a, b) => b.at.localeCompare(a.at))
+    const wallet: Wallet = { balance_xof: balance, spent_xof: spent, entries: entries.slice(0, 100) }
+    return wallet
+  },
+
+  async requestWithdrawal(amount_xof: number) {
+    await delay()
+    const db = load()
+    const me = currentUser(db)
+    if (amount_xof <= 0) throw new ApiError(422, 'Montant invalide.')
+    const wallet = await mockApi.getMyWallet()
+    if (amount_xof > wallet.balance_xof) throw new ApiError(422, 'Solde insuffisant.')
+    const w: Withdrawal = {
+      id: rid(db), user_id: me.id, pseudo: me.pseudo, amount_xof,
+      status: 'pending', note: null, created_at: new Date().toISOString(),
+    }
+    db.withdrawals.push(w)
+    logAction(db, 'withdrawal_requested', `Retrait de ${amount_xof} FCFA demandé par ${me.pseudo}`)
+    save(db)
+    return w
+  },
+
+  async listWithdrawals() {
+    await delay(150)
+    const db = load()
+    const me = currentUser(db)
+    if (me.role !== 'admin') throw new ApiError(403, 'Réservé à l\'administrateur.')
+    return [...db.withdrawals].sort((a, b) => b.created_at.localeCompare(a.created_at))
+  },
+
+  async decideWithdrawal(id, decision: 'paid' | 'rejected', note?: string) {
+    await delay()
+    const db = load()
+    const me = currentUser(db)
+    if (me.role !== 'admin') throw new ApiError(403, 'Réservé à l\'administrateur.')
+    const w = db.withdrawals.find((x) => x.id === id)
+    if (!w) throw new ApiError(404, 'Retrait introuvable.')
+    if (w.status !== 'pending') throw new ApiError(422, 'Retrait déjà traité.')
+    w.status = decision
+    w.note = note ?? null
+    logAction(db, decision === 'paid' ? 'withdrawal_paid' : 'withdrawal_rejected', `Retrait #${id} → ${decision}`)
+    save(db)
+    return w
+  },
+
+  async getFinanceSummary() {
+    await delay(150)
+    const db = load()
+    const me = currentUser(db)
+    if (me.role !== 'admin') throw new ApiError(403, 'Réservé à l\'administrateur.')
+    let collected = 0, platform = 0, providerNet = 0
+    for (const pay of db.payments) {
+      if (pay.state === 'initiated' || pay.state === 'awaiting_funds') continue
+      collected += pay.amount_xof
+      platform += Math.round((pay.amount_xof * db.commission.platform_pct) / 100)
+      providerNet += pay.amount_xof - Math.round((pay.amount_xof * db.commission.platform_pct) / 100)
+    }
+    const pending = db.withdrawals.filter((w) => w.status === 'pending').reduce((s, w) => s + w.amount_xof, 0)
+    const completed = db.withdrawals.filter((w) => w.status === 'paid').reduce((s, w) => s + w.amount_xof, 0)
+    const summary: FinanceSummary = { total_collected_xof: collected, platform_commission_xof: platform, provider_net_xof: providerNet, pending_withdrawals_xof: pending, completed_withdrawals_xof: completed }
+    return summary
   },
 }

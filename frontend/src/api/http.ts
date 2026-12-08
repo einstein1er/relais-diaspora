@@ -1,7 +1,10 @@
 import { api, tokenStore } from './client'
 import type { ApiService } from './service'
 import type {
+  ActivityEntry,
   AppNotification,
+  CommissionConfig,
+  CustomService,
   CallToken,
   ConfirmPaymentPayload,
   CreateOfferPayload,
@@ -19,7 +22,14 @@ import type {
   ProviderProfile,
   RegisterPayload,
   SendMessagePayload,
+  RideEstimate,
+  SubscriptionInfo,
+  FinanceSummary,
+  TariffChange,
   User,
+  Wallet,
+  Withdrawal,
+  VehicleTariff,
 } from './types'
 
 /** Implémentation HTTP — consomme l'API Laravel réelle (docs/openapi.yaml). */
@@ -91,6 +101,9 @@ export const httpApi: ApiService = {
     api.get<ProviderProfile | null>('/providers/me').then((r) => r.data),
   listPendingProviders: () =>
     api.get<ProviderProfile[]>('/providers/pending').then((r) => r.data),
+  listProviders: () => api.get<ProviderProfile[]>('/providers').then((r) => r.data),
+  setProviderActivity: (activity) =>
+    api.put<ProviderProfile>('/providers/me/activity', { activity }).then((r) => r.data),
   approveProvider: (id) =>
     api.post<ProviderProfile>(`/providers/${id}/approve`).then((r) => r.data),
   rejectProvider: (id) =>
@@ -108,4 +121,46 @@ export const httpApi: ApiService = {
     api.get<AppNotification[]>('/notifications').then((r) => r.data),
   markNotificationsRead: () =>
     api.post('/notifications/read-all').then(() => undefined),
+
+  // Tarification des courses (endpoints à confirmer côté backend).
+  listTariffs: () => api.get<VehicleTariff[]>('/tariffs').then((r) => r.data),
+  estimateRide: (payload) =>
+    api.post<RideEstimate>('/rides/estimate', payload).then((r) => r.data),
+  updateTariff: (vehicle, patch) =>
+    api.put<VehicleTariff>(`/tariffs/${vehicle}`, patch).then((r) => r.data),
+  listTariffHistory: () => api.get<TariffChange[]>('/tariffs/history').then((r) => r.data),
+
+  getCommissions: () => api.get<CommissionConfig>('/commissions').then((r) => r.data),
+  updateCommissions: (patch) =>
+    api.put<CommissionConfig>('/commissions', patch).then((r) => r.data),
+  getSubscription: () => api.get<SubscriptionInfo>('/subscription').then((r) => r.data),
+  renewSubscription: () =>
+    api.post<SubscriptionInfo>('/subscription/renew').then((r) => r.data),
+  listActivity: () => api.get<ActivityEntry[]>('/activity').then((r) => r.data),
+
+  listMyCustomServices: () => api.get<CustomService[]>('/custom-services/me').then((r) => r.data),
+  createCustomService: (description) =>
+    api.post<CustomService>('/custom-services', { description }).then((r) => r.data),
+  listAdminCustomServices: () => api.get<CustomService[]>('/custom-services').then((r) => r.data),
+  replyCustomService: (id, text) =>
+    api.post<CustomService>(`/custom-services/${id}/messages`, { text }).then((r) => r.data),
+  decideCustomService: (id, decision, priceXof, note) =>
+    api.post<CustomService>(`/custom-services/${id}/decision`, { decision, price_xof: priceXof, note }).then((r) => r.data),
+
+  listUsers: () => api.get<User[]>('/admin/users').then((r) => r.data),
+  createUser: (p) => api.post<User>('/admin/users', p).then((r) => r.data),
+  setUserStatus: (id, status) =>
+    api.put<User>(`/admin/users/${id}/status`, { status }).then((r) => r.data),
+  setUserRole: (id, role) =>
+    api.put<User>(`/admin/users/${id}/role`, { role }).then((r) => r.data),
+  setUserPermissions: (id, permissions) =>
+    api.put<User>(`/admin/users/${id}/permissions`, { permissions }).then((r) => r.data),
+
+  getMyWallet: () => api.get<Wallet>('/wallet').then((r) => r.data),
+  requestWithdrawal: (amount_xof) =>
+    api.post<Withdrawal>('/wallet/withdrawals', { amount_xof }).then((r) => r.data),
+  listWithdrawals: () => api.get<Withdrawal[]>('/admin/withdrawals').then((r) => r.data),
+  decideWithdrawal: (id, decision, note) =>
+    api.post<Withdrawal>(`/admin/withdrawals/${id}/decision`, { decision, note }).then((r) => r.data),
+  getFinanceSummary: () => api.get<FinanceSummary>('/admin/finance').then((r) => r.data),
 }

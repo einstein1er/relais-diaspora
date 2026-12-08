@@ -1,5 +1,8 @@
 import type {
+  ActivityEntry,
   AppNotification,
+  CommissionConfig,
+  CustomService,
   CallToken,
   ConfirmPaymentPayload,
   CreateOfferPayload,
@@ -14,10 +17,21 @@ import type {
   ModerationAlert,
   Offer,
   Payment,
+  ProviderActivity,
   ProviderProfile,
   RegisterPayload,
   SendMessagePayload,
+  RideEstimate,
+  Role,
+  SubscriptionInfo,
+  FinanceSummary,
+  TariffChange,
   User,
+  UserStatus,
+  Wallet,
+  Withdrawal,
+  VehicleTariff,
+  VehicleType,
 } from './types'
 
 /**
@@ -65,6 +79,8 @@ export interface ApiService {
   // Provider / Moderation
   myProviderProfile(): Promise<ProviderProfile | null>
   listPendingProviders(): Promise<ProviderProfile[]>
+  listProviders(): Promise<ProviderProfile[]>
+  setProviderActivity(activity: ProviderActivity): Promise<ProviderProfile>
   approveProvider(id: number): Promise<ProviderProfile>
   rejectProvider(id: number): Promise<ProviderProfile>
   listAlerts(): Promise<ModerationAlert[]>
@@ -75,4 +91,38 @@ export interface ApiService {
   // Notifications in-app (CDC F15 — web push nécessitera le backend)
   listNotifications(): Promise<AppNotification[]>
   markNotificationsRead(): Promise<void>
+
+  // Tarification des courses (CDC §10-13)
+  listTariffs(): Promise<VehicleTariff[]>
+  estimateRide(payload: { vehicle: VehicleType; distance_km: number }): Promise<RideEstimate>
+  updateTariff(vehicle: VehicleType, patch: { pickup_applied?: number; perkm_applied?: number; enabled?: boolean }): Promise<VehicleTariff>
+  listTariffHistory(): Promise<TariffChange[]>
+
+  // Commissions, abonnement et journal (CDC §8/§14/§25)
+  getCommissions(): Promise<CommissionConfig>
+  updateCommissions(patch: { platform_pct?: number; provider_pct?: number }): Promise<CommissionConfig>
+  getSubscription(): Promise<SubscriptionInfo>
+  renewSubscription(): Promise<SubscriptionInfo>
+  listActivity(): Promise<ActivityEntry[]>
+
+  // Services personnalisés — chat client↔admin (CDC §9)
+  listMyCustomServices(): Promise<CustomService[]>
+  createCustomService(description: string): Promise<CustomService>
+  listAdminCustomServices(): Promise<CustomService[]>
+  replyCustomService(id: number, text: string): Promise<CustomService>
+  decideCustomService(id: number, decision: 'accept' | 'refuse', priceXof?: number, note?: string): Promise<CustomService>
+
+  // Gestion des comptes — admin uniquement (CDC §3-5)
+  listUsers(): Promise<User[]>
+  createUser(p: { pseudo: string; email: string; password: string; role: 'client' | 'provider' | 'manager'; phone?: string }): Promise<User>
+  setUserStatus(id: number, status: UserStatus): Promise<User>
+  setUserRole(id: number, role: Role): Promise<User>
+  setUserPermissions(id: number, permissions: string[]): Promise<User>
+
+  // Portefeuille & retraits
+  getMyWallet(): Promise<Wallet>
+  requestWithdrawal(amount_xof: number): Promise<Withdrawal>
+  listWithdrawals(): Promise<Withdrawal[]>
+  decideWithdrawal(id: number, decision: 'paid' | 'rejected', note?: string): Promise<Withdrawal>
+  getFinanceSummary(): Promise<FinanceSummary>
 }
