@@ -1,14 +1,16 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { apiService, type CreateRequestPayload, type RequestType, type RequestDetails } from '@/api'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { apiService, type CreateRequestPayload, type RequestType, type RequestDetails, type VehicleType } from '@/api'
 import { Card } from '@/components/Card'
 import { Button } from '@/components/Button'
 import { Input, Textarea, Select } from '@/components/Input'
 import { useToast } from '@/components/Toast'
+import { formatXof } from '@/lib/format'
 import { useOnline } from '@/lib/offline'
 import { ApiError } from '@/api'
 import { ShoppingCart, Wrench, Home as HomeIcon, Building2, Check, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
+import { getService } from '@/features/services/servicesData'
 
 const types: { id: RequestType; label: string; icon: typeof ShoppingCart; desc: string }[] = [
   { id: 'course', label: 'Course', icon: ShoppingCart, desc: 'Achats, courses, récupération de colis' },
@@ -24,9 +26,14 @@ interface WizardState {
   location: string
   budget: string
   deadline: string
-  // course — achat/courses OU récupération de colis (pas d'achat → pas de reçu)
-  courseMode: 'achat' | 'colis'
+  // course — achat/courses, récupération de colis OU transport en véhicule
+  courseMode: 'achat' | 'colis' | 'transport'
   items: { name: string; quantity: string }[]
+  // course transport — véhicule, trajet et tarif (CDC §10-12)
+  vehicle: VehicleType | ''
+  rideDeparture: string
+  rideDestination: string
+  rideDistance: string
   // service
   category: string
   // house
@@ -40,6 +47,7 @@ interface WizardState {
 const empty: WizardState = {
   type: null, title: '', description: '', location: '', budget: '', deadline: '',
   courseMode: 'achat', items: [{ name: '', quantity: '1' }], category: '',
+  vehicle: '', rideDeparture: '', rideDestination: '', rideDistance: '',
   periodStart: '', periodEnd: '', housePhotos: '', milestones: [{ label: '', amount: '' }],
 }
 
@@ -52,8 +60,35 @@ export default function NewRequestPage() {
   const toast = useToast()
   const online = useOnline()
   const [step, setStep] = useState(0)
-  const [s, setS] = useState<WizardState>({ ...empty, type: (params.get('type') as RequestType) ?? null })
+  const [s, setS] = useState<WizardState>({
+    ...empty,
+    type: (params.get('type') as RequestType) ?? null,
+    courseMode: (['achat', 'colis', 'transport'] as const).includes(params.get('mode') as 'achat')
+      ? (params.get('mode') as 'achat' | 'colis' | 'transport')
+      : 'achat',
+    category: params.get('category') ?? '',
+  })
   const [errors, setErrors] = useState<Record<string, string>>({})
+
+  // Grille tarifaire (véhicules activés) — catalogue côté API.
+  const tariffsQ = useQuery({
+    queryKey: ['tariffs'],
+    queryFn: () => apiService.listTariffs(),
+    enabled: s.type === 'course' && s.courseMode === 'transport',
+    staleTime: 60_000,
+  })
+  const vehicles = (tariffsQ.data ?? []).filter((t) => t.enabled)
+
+  // Estimation du prix dès que véhicule + distance sont valides (calcul côté API).
+  const rideKm = Number(s.rideDistance)
+  const rideQ = useQuery({
+    queryKey: ['ride-estimate', s.vehicle, rideKm],
+    queryFn: () => apiService.estimateRide({ vehicle: s.vehicle as VehicleType, distance_km: rideKm }),
+    enabled: s.courseMode === 'transport' && !!s.vehicle && rideKm >= 1,
+    staleTime: 30_000,
+    retry: false,
+  })
+  const ride = rideQ.data ?? null
 
   const mutation = useMutation({
     mutationFn: (p: CreateRequestPayload) => apiService.createRequest(p),
@@ -72,12 +107,33 @@ export default function NewRequestPage() {
 
   const typeMeta = useMemo(() => types.find((t) => t.id === s.type), [s.type])
 
+  // Nom du service choisi (catalogue → ?service=slug) ou déduit du type/mode.
+  const serviceLabel = useMemo(() => {
+    const fromCatalogue = getService(params.get('service') ?? undefined)?.name
+    if (fromCatalogue) return fromCatalogue
+    if (s.type === 'course') {
+      return { achat: 'Transport & courses', colis: 'Récupération de colis', transport: 'Course en véhicule' }[s.courseMode]
+    }
+    if (s.type === 'service' && s.category) return s.category.charAt(0).toUpperCase() + s.category.slice(1)
+    if (s.type === 'house') return 'Garde de maison'
+    if (s.type === 'construction') return 'Construction & chantier'
+    return null
+  }, [params, s.type, s.courseMode, s.category])
+
   const validateStep = (): boolean => {
     const errs: Record<string, string> = {}
     if (step === 0 && !s.type) errs.type = 'Choisissez un type de demande.'
     if (step === 1) {
       if (!s.title.trim()) errs.title = 'Le titre est requis.'
       if (s.type === 'course' && s.courseMode === 'achat' && !s.items.some((i) => i.name.trim())) errs.items = 'Ajoutez au moins un article.'
+      if (s.type === 'course' && s.courseMode === 'transport') {
+        if (!s.vehicle) errs.vehicle = 'Choisissez un véhicule.'
+        if (!s.rideDeparture.trim()) errs.rideDeparture = 'Le point de départ est requis.'
+        if (!s.rideDestination.trim()) errs.rideDestination = 'La destination est requise.'
+        const km = Number(s.rideDistance)
+        if (!km || km < 1) errs.rideDistance = 'Indiquez la distance estimée en km.'
+        else if (!ride) errs.rideDistance = 'Estimation du prix en cours…'
+      }
       if (s.type === 'service' && !s.category) errs.category = 'Choisissez une catégorie.'
     }
     if (step === 2) {
@@ -92,24 +148,40 @@ export default function NewRequestPage() {
   const prev = () => setStep((v) => Math.max(v - 1, 0))
 
   const buildDetails = (): RequestDetails | undefined => {
-    if (s.type === 'course')
+    if (s.type === 'course') {
+      if (s.courseMode === 'transport') {
+        return {
+          items: [],
+          receipt_required: false,
+          vehicle: s.vehicle || undefined,
+          departure: s.rideDeparture.trim() || undefined,
+          destination: s.rideDestination.trim() || undefined,
+          distance_km: ride?.distance_km,
+          ride: ride ?? undefined,
+          service_label: serviceLabel ?? undefined,
+        }
+      }
       return {
         items: s.items.filter((i) => i.name.trim()).map((i) => ({ name: i.name.trim(), quantity: Number(i.quantity) || 1 })),
         // Reçu exigé uniquement pour un vrai achat — un colis n'achète rien.
         receipt_required: s.courseMode === 'achat',
+        service_label: serviceLabel ?? undefined,
       }
+    }
     if (s.type === 'service')
-      return { category: s.category, appointment_at: s.deadline || undefined, report_expected: true }
+      return { category: s.category, appointment_at: s.deadline || undefined, report_expected: true, service_label: serviceLabel ?? undefined }
     if (s.type === 'house')
       return {
         period_start: s.periodStart || undefined,
         period_end: s.periodEnd || undefined,
         photos_count: Number(s.housePhotos) || undefined,
+        service_label: serviceLabel ?? undefined,
       }
     if (s.type === 'construction')
       return {
         milestones: s.milestones.filter((m) => m.label.trim()).map((m) => ({ label: m.label.trim(), amount_xof: Number(m.amount) || undefined })),
         dated_proofs: true,
+        service_label: serviceLabel ?? undefined,
       }
     return undefined
   }
@@ -134,7 +206,9 @@ export default function NewRequestPage() {
 
   return (
     <div className="mx-auto max-w-lg">
-      <h1 className="font-display text-2xl font-bold text-encre-900">Nouvelle demande</h1>
+      <h1 className="font-display text-2xl font-bold text-encre-900">
+        Nouvelle demande{serviceLabel ? ` — ${serviceLabel}` : ''}
+      </h1>
       <p className="mt-1 text-sm text-encre-600">En moins de 3 minutes, un intervenant vous répond.</p>
 
       {/* Stepper */}
@@ -194,10 +268,11 @@ export default function NewRequestPage() {
                   {/* Achat/courses ou simple récupération de colis — pas d'achat → pas de reçu */}
                   <fieldset>
                     <legend className="text-sm font-bold text-encre-900">Type de course</legend>
-                    <div className="mt-2 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Type de course">
+                    <div className="mt-2 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Type de course">
                       {([
-                        { id: 'achat', label: 'Achat / courses', desc: 'Le cours implique des achats → reçu exigé' },
-                        { id: 'colis', label: 'Récupération de colis', desc: 'Pas d\'achat — on récupère/livre un colis' },
+                        { id: 'achat', label: 'Achat / courses', desc: 'Achats → reçu exigé' },
+                        { id: 'colis', label: 'Colis', desc: 'Récupération, pas de reçu' },
+                        { id: 'transport', label: 'Transport', desc: 'Course en véhicule, tarif au km' },
                       ] as const).map((m) => (
                         <button
                           key={m.id}
@@ -209,12 +284,54 @@ export default function NewRequestPage() {
                             s.courseMode === m.id ? 'border-nuit-900 bg-nuit-50' : 'border-sable-200 bg-white hover:border-nuit-900/30'
                           }`}
                         >
-                          <span className="block text-sm font-bold text-encre-900">{m.label}</span>
-                          <span className="mt-0.5 block text-xs text-encre-600">{m.desc}</span>
+                          <span className="block text-xs font-bold text-encre-900">{m.label}</span>
+                          <span className="mt-0.5 block text-[11px] leading-tight text-encre-600">{m.desc}</span>
                         </button>
                       ))}
                     </div>
                   </fieldset>
+                  {s.courseMode === 'transport' ? (
+                    <div className="space-y-3 rounded-2xl border border-sable-200 bg-sable-50/60 p-3">
+                      <p className="text-sm font-bold text-encre-900">Course en véhicule</p>
+                      <Select
+                        label="Véhicule"
+                        required
+                        value={s.vehicle}
+                        onChange={(e) => setS({ ...s, vehicle: e.target.value as VehicleType })}
+                        placeholder={tariffsQ.isLoading ? 'Chargement des tarifs…' : 'Choisir…'}
+                        error={errors.vehicle}
+                        options={vehicles.map((t) => ({
+                          value: t.vehicle,
+                          label: `${t.label} — ${formatXof(t.pickup_applied)} + ${formatXof(t.perkm_applied)}/km`,
+                        }))}
+                      />
+                      {vehicles.length === 0 && !tariffsQ.isLoading && (
+                        <p className="text-xs font-semibold text-argile-600">Aucun véhicule disponible pour le moment.</p>
+                      )}
+                      <div className="grid grid-cols-2 gap-2">
+                        <Input label="Départ" required value={s.rideDeparture} onChange={(e) => setS({ ...s, rideDeparture: e.target.value })} placeholder="Ex. Arrêt Lomé" error={errors.rideDeparture} />
+                        <Input label="Destination" required value={s.rideDestination} onChange={(e) => setS({ ...s, rideDestination: e.target.value })} placeholder="Ex. Aéroport" error={errors.rideDestination} />
+                      </div>
+                      <Input
+                        label="Distance estimée (km)"
+                        type="number"
+                        min="1"
+                        required
+                        value={s.rideDistance}
+                        onChange={(e) => setS({ ...s, rideDistance: e.target.value })}
+                        placeholder="Ex. 8"
+                        error={errors.rideDistance}
+                        hint="Le prix est calculé selon la grille tarifaire en vigueur."
+                      />
+                      {ride && (
+                        <dl className="space-y-1 rounded-xl bg-white p-3 text-sm">
+                          <div className="flex justify-between"><dt className="text-encre-600">Prise en charge (1er km)</dt><dd className="font-bold">{formatXof(ride.pickup_xof)}</dd></div>
+                          <div className="flex justify-between"><dt className="text-encre-600">{ride.extra_km} km × {formatXof(ride.perkm_xof)}</dt><dd className="font-bold">{formatXof(ride.extra_km * ride.perkm_xof)}</dd></div>
+                          <div className="flex justify-between border-t border-sable-200 pt-1.5"><dt className="font-bold text-encre-900">Prix estimé</dt><dd className="font-display font-bold text-nuit-900">{formatXof(ride.total_xof)}</dd></div>
+                        </dl>
+                      )}
+                    </div>
+                  ) : (
                   <div className="space-y-2">
                     <p className="text-sm font-bold text-encre-900">
                       {s.courseMode === 'achat' ? 'Articles à acheter' : 'Contenu du colis (optionnel)'}
@@ -244,6 +361,7 @@ export default function NewRequestPage() {
                     )}
                     {errors.items && <p role="alert" className="text-sm font-semibold text-argile-600">{errors.items}</p>}
                   </div>
+                  )}
                 </div>
               )}
 
@@ -335,7 +453,18 @@ export default function NewRequestPage() {
                 <div className="flex justify-between"><dt className="text-encre-600">Lieu</dt><dd className="font-semibold">{s.location || '—'}</dd></div>
                 <div className="flex justify-between"><dt className="text-encre-600">Budget</dt><dd className="font-semibold">{s.budget ? `${Number(s.budget).toLocaleString('fr-FR')} FCFA` : 'Non précisé'}</dd></div>
                 <div className="flex justify-between"><dt className="text-encre-600">Délai</dt><dd className="font-semibold">{s.deadline || 'Dès que possible'}</dd></div>
-                {s.type === 'course' && (
+                {s.type === 'course' && s.courseMode === 'transport' && (
+                  <div>
+                    <dt className="text-encre-600">Course en véhicule</dt>
+                    <dd className="mt-1 font-semibold">
+                      {vehicles.find((t) => t.vehicle === s.vehicle)?.label ?? '—'}
+                      {s.rideDeparture && s.rideDestination && ` · ${s.rideDeparture} → ${s.rideDestination}`}
+                      {s.rideDistance && ` · ${s.rideDistance} km`}
+                      {ride && <span className="ml-1 text-nuit-900">≈ {formatXof(ride.total_xof)}</span>}
+                    </dd>
+                  </div>
+                )}
+                {s.type === 'course' && s.courseMode !== 'transport' && (
                   <div>
                     <dt className="text-encre-600">{s.courseMode === 'achat' ? 'Articles' : 'Colis'}</dt>
                     <dd className="mt-1 font-semibold">

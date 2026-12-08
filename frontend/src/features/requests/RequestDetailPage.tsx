@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiService, ApiError } from '@/api'
 import { Card } from '@/components/Card'
@@ -8,7 +8,7 @@ import { Modal } from '@/components/Modal'
 import { Avatar } from '@/components/Avatar'
 import { Badge } from '@/components/Badge'
 import { ListSkeleton, ErrorState, EmptyState } from '@/components/States'
-import { RequestDetailsView } from '@/components/RequestDetails'
+import { RequestDetailsView, requestServiceLabel } from '@/components/RequestDetails'
 import { RequestBadge } from '@/components/StatusBadge'
 import type { OfferStatus } from '@/api/types'
 import { useToast } from '@/components/Toast'
@@ -86,6 +86,7 @@ function OfferCard({ offer, onAccept, busy }: { offer: Offer; onAccept: (o: Offe
 export default function RequestDetailPage() {
   const { id } = useParams<{ id: string }>()
   const { user } = useAuth()
+  const navigate = useNavigate()
   const qc = useQueryClient()
   const toast = useToast()
   const online = useOnline()
@@ -102,7 +103,7 @@ export default function RequestDetailPage() {
       qc.invalidateQueries({ queryKey: ['offers', reqId] })
       qc.invalidateQueries({ queryKey: ['missions'] })
       toast('success', 'Intervenant choisi ! La mission commence.')
-      location.assign(`/app/missions/${mission.id}`)
+      navigate(`/app/missions/${mission.id}`)
     },
     onError: (e) => toast('error', e instanceof ApiError ? e.message : 'Action impossible.'),
   })
@@ -130,7 +131,13 @@ export default function RequestDetailPage() {
       <Card className="p-5">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <RequestBadge state={req.state} />
+            <p className="text-[11px] font-bold uppercase tracking-widest text-encre-400">
+              Détail de la demande · N° DEM-{String(req.id).padStart(4, '0')}
+            </p>
+            <div className="mt-1.5 flex items-center gap-2">
+              <RequestBadge state={req.state} />
+              <span className="rounded-full bg-nuit-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-nuit-700">{requestServiceLabel(req)}</span>
+            </div>
             <h1 className="mt-2 font-display text-xl font-bold text-encre-900">{req.title}</h1>
             <p className="mt-1 text-sm text-encre-600">{req.description}</p>
           </div>
@@ -155,7 +162,7 @@ export default function RequestDetailPage() {
       {accepted && (
         <Card className="border-palme-500/30 bg-palme-50/50 p-4">
           <p className="font-bold text-palme-700">Offre acceptée : {providerName(accepted)} — {formatXof(accepted.price_xof)}</p>
-          <Button size="sm" className="mt-2" onClick={() => location.assign(`/app/missions/${accepted.id}`)}>Voir la mission</Button>
+          <Button size="sm" className="mt-2" onClick={() => navigate(`/app/missions/${accepted.id}`)}>Voir la mission</Button>
         </Card>
       )}
 
