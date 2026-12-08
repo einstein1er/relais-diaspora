@@ -68,7 +68,10 @@ export default function MissionDetailPage() {
           <div className="flex items-center gap-3">
             <Avatar pseudo={other.pseudo} url={other.avatar_url} size="lg" />
             <div>
-              <MissionBadge state={m.state} />
+              <p className="text-[11px] font-bold uppercase tracking-widest text-encre-400">
+                Détail de la mission · N° MIS-{String(m.id).padStart(4, '0')}
+              </p>
+              <div className="mt-1.5"><MissionBadge state={m.state} /></div>
               <h1 className="mt-1 font-display text-xl font-bold text-encre-900">{m.request.title}</h1>
               <p className="text-sm text-encre-600">
                 {m.client.id === user?.id ? 'avec' : 'pour'} {other.pseudo}

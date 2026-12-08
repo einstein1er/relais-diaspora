@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiService, ApiError, type MissionRequest, type RequestType } from '@/api'
+import { ListToolbar } from '@/components/ListToolbar'
 import { useAuth } from '@/lib/auth'
 import { Card } from '@/components/Card'
 import { Button } from '@/components/Button'
@@ -9,7 +10,7 @@ import { Input, Textarea } from '@/components/Input'
 import { Modal } from '@/components/Modal'
 import { ListSkeleton, EmptyState, ErrorState } from '@/components/States'
 import { RequestBadge } from '@/components/StatusBadge'
-import { RequestDetailsSummary } from '@/components/RequestDetails'
+import { RequestDetailsSummary, requestServiceLabel } from '@/components/RequestDetails'
 import { useToast } from '@/components/Toast'
 import { useOnline } from '@/lib/offline'
 import { formatXof, formatDate, timeAgo } from '@/lib/format'
@@ -32,6 +33,8 @@ export default function AvailableRequestsPage() {
   const qc = useQueryClient()
   const toast = useToast()
   const [typeFilter, setTypeFilter] = useState<RequestType | 'all'>('all')
+  const [search, setSearch] = useState('')
+  const [sort, setSort] = useState('recent')
   const [offerTarget, setOfferTarget] = useState<MissionRequest | null>(null)
 
   const { data, isLoading, isError, refetch } = useQuery({
@@ -43,8 +46,21 @@ export default function AvailableRequestsPage() {
   const approved = profileQ.data?.status === 'approved'
 
   // Ne pas proposer ses propres demandes (sécurité côté client aussi).
-  const available = (data ?? []).filter((r) => r.state === 'published' && r.client?.id !== user?.id)
-  const filtered = typeFilter === 'all' ? available : available.filter((r) => r.type === typeFilter)
+  const available = (data ?? []).filter((r) => {
+    if (r.state !== 'published' || r.client?.id === user?.id) return false
+    const d = r.details as Record<string, unknown> | null | undefined
+    return !(d && d.custom_private === true)
+  })
+  const byType = typeFilter === 'all' ? available : available.filter((r) => r.type === typeFilter)
+  const q = search.trim().toLowerCase()
+  const searched = q
+    ? byType.filter((r) => r.title.toLowerCase().includes(q) || (r.location_text ?? '').toLowerCase().includes(q) || r.client?.pseudo.toLowerCase().includes(q))
+    : byType
+  const filtered = [...searched].sort((a, b) => {
+    if (sort === 'old') return (a.created_at ?? '').localeCompare(b.created_at ?? '')
+    if (sort === 'amount') return (b.budget_cap_xof ?? 0) - (a.budget_cap_xof ?? 0)
+    return (b.created_at ?? '').localeCompare(a.created_at ?? '')
+  })
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
@@ -63,6 +79,21 @@ export default function AvailableRequestsPage() {
           </div>
         </Card>
       )}
+
+      <ListToolbar
+        search={search}
+        onSearch={setSearch}
+        searchPlaceholder="Rechercher par titre, lieu ou client…"
+        sort={sort}
+        onSort={setSort}
+        sortOptions={[
+          { value: 'recent', label: 'Plus récent' },
+          { value: 'old', label: 'Plus ancien' },
+          { value: 'amount', label: 'Budget décroissant' },
+        ]}
+        onReset={() => { setSearch(''); setSort('recent'); setTypeFilter('all') }}
+        hasActiveFilters={!!search || sort !== 'recent' || typeFilter !== 'all'}
+      />
 
       <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Filtrer par type">
         {(['all', 'course', 'service', 'house', 'construction'] as const).map((t) => (
@@ -100,7 +131,7 @@ export default function AvailableRequestsPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <RequestBadge state={r.state} />
-                        <span className="text-xs font-bold text-encre-400">{typeLabel[r.type]}</span>
+                        <span className="rounded-full bg-nuit-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-nuit-700">{requestServiceLabel(r)}</span>
                       </div>
                       <Link to={`/app/demandes/${r.id}`} className="mt-1 block">
                         <p className="font-bold text-encre-900 hover:underline">{r.title}</p>

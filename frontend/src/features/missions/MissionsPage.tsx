@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { apiService } from '@/api'
 import { useAuth } from '@/lib/auth'
+import { ListToolbar } from '@/components/ListToolbar'
 import { Card } from '@/components/Card'
 import { Avatar } from '@/components/Avatar'
 import { ListSkeleton, EmptyState, ErrorState } from '@/components/States'
@@ -11,6 +13,8 @@ import { ClipboardList } from 'lucide-react'
 
 export default function MissionsPage() {
   const { user } = useAuth()
+  const [search, setSearch] = useState('')
+  const [sort, setSort] = useState('recent')
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['missions'],
     queryFn: () => apiService.listMissions(),
@@ -18,7 +22,20 @@ export default function MissionsPage() {
     refetchInterval: 30_000,
   })
 
-  const mine = (data ?? []).filter((m) => m.client.id === user?.id || m.provider.id === user?.id)
+  const owned = (data ?? []).filter((m) => m.client.id === user?.id || m.provider.id === user?.id)
+  const q = search.trim().toLowerCase()
+  const searched = q
+    ? owned.filter((m) =>
+        m.request.title.toLowerCase().includes(q) ||
+        m.client.pseudo.toLowerCase().includes(q) ||
+        m.provider.pseudo.toLowerCase().includes(q) ||
+        String(m.id).includes(q.replace(/\D/g, '')))
+    : owned
+  const mine = [...searched].sort((a, b) => {
+    if (sort === 'old') return (a.created_at ?? '').localeCompare(b.created_at ?? '')
+    if (sort === 'amount') return b.offer.price_xof - a.offer.price_xof
+    return (b.created_at ?? '').localeCompare(a.created_at ?? '')
+  })
   const active = mine.filter((m) => !['confirmed', 'cancelled'].includes(m.state))
   const past = mine.filter((m) => ['confirmed', 'cancelled'].includes(m.state))
 
@@ -46,6 +63,23 @@ export default function MissionsPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <h1 className="font-display text-2xl font-bold text-encre-900">Mes missions</h1>
+
+      {mine.length > 0 && (
+        <ListToolbar
+          search={search}
+          onSearch={setSearch}
+          searchPlaceholder="Rechercher par titre, personne ou n°…"
+          sort={sort}
+          onSort={setSort}
+          sortOptions={[
+            { value: 'recent', label: 'Plus récent' },
+            { value: 'old', label: 'Plus ancien' },
+            { value: 'amount', label: 'Montant décroissant' },
+          ]}
+          onReset={() => { setSearch(''); setSort('recent') }}
+          hasActiveFilters={!!search || sort !== 'recent'}
+        />
+      )}
 
       {isLoading ? (
         <ListSkeleton rows={3} />

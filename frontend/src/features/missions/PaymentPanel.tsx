@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiService, ApiError, USE_MOCKS, type Mission } from '@/api'
 import { Card } from '@/components/Card'
 import { Button } from '@/components/Button'
@@ -22,6 +22,11 @@ export function PaymentPanel({ mission }: { mission: Mission }) {
   const qc = useQueryClient()
   const toast = useToast()
   const online = useOnline()
+  const { data: commissions } = useQuery({
+    queryKey: ['commissions'],
+    queryFn: () => apiService.getCommissions(),
+    staleTime: 60_000,
+  })
   const [showDispute, setShowDispute] = useState(false)
   const [showOtp, setShowOtp] = useState(false)
   const [disputeReason, setDisputeReason] = useState('')
@@ -108,6 +113,24 @@ export function PaymentPanel({ mission }: { mission: Mission }) {
               <dt className="text-encre-600">Montant</dt>
               <dd className="font-bold text-encre-900">{formatXof(pay.amount_xof)}</dd>
             </div>
+            {commissions && (
+              <>
+                <div className="mt-1 flex justify-between">
+                  <dt className="text-encre-600">Commission plateforme ({commissions.platform_pct} %)</dt>
+                  <dd className="font-semibold text-encre-700">−{formatXof(Math.round((pay.amount_xof * commissions.platform_pct) / 100))}</dd>
+                </div>
+                <div className="mt-1 flex justify-between">
+                  <dt className="text-encre-600">Part contractuelle intervenant ({commissions.provider_pct} %)</dt>
+                  <dd className="font-semibold text-encre-700">{formatXof(Math.round((pay.amount_xof * commissions.provider_pct) / 100))}</dd>
+                </div>
+                <div className="mt-1 flex justify-between border-t border-sable-200 pt-1.5">
+                  <dt className="font-bold text-encre-900">Net versé à l'intervenant</dt>
+                  <dd className="font-bold text-palme-700">
+                    {formatXof(pay.amount_xof - Math.round((pay.amount_xof * commissions.platform_pct) / 100))}
+                  </dd>
+                </div>
+              </>
+            )}
             <div className="mt-1 flex justify-between">
               <dt className="text-encre-600">État</dt>
               <dd className="font-bold capitalize">{pay.state.replace(/_/g, ' ')}</dd>

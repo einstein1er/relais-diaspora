@@ -27,7 +27,7 @@ export function Providers({ children }: { children: ReactNode }) {
         maxAge: 1000 * 60 * 60 * 24,
         // Invalide tout cache persisté par une ancienne version de l'app
         // (ex. ancien bundle qui persistait « me » → session zombie).
-        buster: 'relais-v3',
+        buster: 'relais-v4',
         // Paiements, messages et jetons d'appel JAMAIS persistés hors ligne.
         dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery },
       }}

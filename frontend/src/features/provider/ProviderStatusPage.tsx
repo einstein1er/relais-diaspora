@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiService } from '@/api'
 import { Card } from '@/components/Card'
 import { Button } from '@/components/Button'
@@ -8,7 +8,8 @@ import { Badge } from '@/components/Badge'
 import { ListSkeleton, ErrorState } from '@/components/States'
 import { useToast } from '@/components/Toast'
 import { formatDate } from '@/lib/format'
-import { ShieldCheck, Clock, FileUp, BadgeCheck } from 'lucide-react'
+import { ShieldCheck, Clock, FileUp, BadgeCheck, Radio } from 'lucide-react'
+import type { ProviderActivity } from '@/api/types'
 
 /**
  * Statut du compte intervenant : pièce justificative (upload fictif en démo)
@@ -22,6 +23,16 @@ export default function ProviderStatusPage() {
   const [doc, setDoc] = useState<File | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const toast = useToast()
+  const qc = useQueryClient()
+  const activity = useMutation({
+    mutationFn: (a: ProviderActivity) => apiService.setProviderActivity(a),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['my-provider-profile'] })
+      qc.invalidateQueries({ queryKey: ['providers'] })
+      toast('success', 'Votre disponibilité a été mise à jour.')
+    },
+    onError: () => toast('error', 'Mise à jour impossible.'),
+  })
 
   const submitDoc = (e: FormEvent) => {
     e.preventDefault()
@@ -81,6 +92,37 @@ export default function ProviderStatusPage() {
           </div>
         )}
       </Card>
+
+      {/* Disponibilité / activité (CDC §6) */}
+      {status === 'approved' && (
+        <Card className="p-5">
+          <h2 className="flex items-center gap-2 font-display text-lg font-bold text-encre-900">
+            <Radio className="h-5 w-5 text-nuit-900" aria-hidden="true" /> Présence et activité
+          </h2>
+          <p className="mt-1 text-sm text-encre-600">
+            <span className="font-bold text-palme-600">{data?.is_online ? 'En ligne' : 'Hors ligne'}</span>
+            {' '}— choix de votre activité professionnelle :
+          </p>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {([
+              ['available', 'Disponible', 'bg-palme-50 text-palme-700 border-palme-300'],
+              ['busy', 'En activité', 'bg-soleil-300/20 text-soleil-700 border-soleil-300'],
+              ['offline', 'Indisponible', 'bg-sable-100 text-encre-600 border-sable-300'],
+            ] as const).map(([value, label, cls]) => (
+              <button
+                key={value}
+                type="button"
+                disabled={activity.isPending}
+                onClick={() => activity.mutate(value)}
+                className={`rounded-xl border px-2 py-2.5 text-xs font-bold transition ${cls} ${data?.activity === value ? 'ring-2 ring-nuit-900' : 'opacity-70 hover:opacity-100'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-encre-400">« En activité » = mission en cours ; « Indisponible » = connecté mais ne prend pas de mission.</p>
+        </Card>
+      )}
 
       {/* Pièce justificative */}
       <Card className="p-5">

@@ -10,18 +10,29 @@ import OtpPage from '@/pages/auth/Otp'
 import ProfilePage from '@/pages/common/Profile'
 import SettingsPage from '@/pages/common/Settings'
 import NotificationsPage from '@/pages/common/NotificationsPage'
+import WhatsNewPage from '@/pages/common/WhatsNew'
 import NotFound from '@/pages/common/NotFound'
 
 import HomePage from '@/features/home/HomePage'
 import RequestsPage from '@/features/requests/RequestsPage'
+import ServicesPage from '@/features/services/ServicesPage'
+import CustomServicesPage from '@/features/services/CustomServicesPage'
+import ServiceDetailPage from '@/features/services/ServiceDetailPage'
 import NewRequestPage from '@/features/requests/NewRequestPage'
 import RequestDetailPage from '@/features/requests/RequestDetailPage'
 import MissionsPage from '@/features/missions/MissionsPage'
 import MissionDetailPage from '@/features/missions/MissionDetailPage'
 import AvailableRequestsPage from '@/features/provider/AvailableRequestsPage'
 import ProviderStatusPage from '@/features/provider/ProviderStatusPage'
+import WalletPage from '@/features/provider/WalletPage'
 import ModerationPage from '@/features/staff/ModerationPage'
 import AdminSettingsPage from '@/features/staff/AdminSettingsPage'
+import TariffsPage from '@/features/staff/TariffsPage'
+import ActivityPage from '@/features/staff/ActivityPage'
+import SupervisionPage from '@/features/staff/SupervisionPage'
+import AdminCustomServicesPage from '@/features/staff/AdminCustomServicesPage'
+import AdminAccountsPage from '@/features/staff/AdminAccountsPage'
+import AdminFinancesPage from '@/features/staff/AdminFinancesPage'
 
 const router = createBrowserRouter([
   // Entrée : onboarding (invité) ou app (connecté)
@@ -52,6 +63,9 @@ const router = createBrowserRouter([
           {
             element: <RequireRole roles={['client']} />,
             children: [
+              { path: 'services', element: <ServicesPage /> },
+              { path: 'services/perso', element: <CustomServicesPage /> },
+              { path: 'services/:slug', element: <ServiceDetailPage /> },
               { path: 'demandes', element: <RequestsPage /> },
               { path: 'demandes/nouvelle', element: <NewRequestPage /> },
               { path: 'demandes/:id', element: <RequestDetailPage /> },
@@ -59,9 +73,11 @@ const router = createBrowserRouter([
           },
           { path: 'missions', element: <MissionsPage /> },
           { path: 'missions/:id', element: <MissionDetailPage /> },
+          { path: 'portefeuille', element: <WalletPage /> },
           { path: 'profil', element: <ProfilePage /> },
           { path: 'parametres', element: <SettingsPage /> },
           { path: 'notifications', element: <NotificationsPage /> },
+          { path: 'nouveautes', element: <WhatsNewPage /> },
           // Intervenant
           {
             element: <RequireRole roles={['provider']} />,
@@ -74,15 +90,23 @@ const router = createBrowserRouter([
           {
             element: <RequireRole roles={['manager', 'admin']} />,
             children: [
-              { path: 'responsable', element: <ModerationPage initialTab="comptes" /> },
-              { path: 'responsable/alertes', element: <ModerationPage initialTab="alertes" /> },
-              { path: 'responsable/litiges', element: <ModerationPage initialTab="litiges" /> },
+              { path: 'responsable', element: <ModerationPage key="comptes" initialTab="comptes" /> },
+              { path: 'responsable/alertes', element: <ModerationPage key="alertes" initialTab="alertes" /> },
+              { path: 'responsable/litiges', element: <ModerationPage key="litiges" initialTab="litiges" /> },
             ],
           },
           // Administrateur
           {
             element: <RequireRole roles={['admin']} />,
-            children: [{ path: 'admin/parametres', element: <AdminSettingsPage /> }],
+            children: [
+              { path: 'admin/parametres', element: <AdminSettingsPage /> },
+              { path: 'admin/tarifs', element: <TariffsPage /> },
+              { path: 'admin/journal', element: <ActivityPage /> },
+              { path: 'admin/supervision', element: <SupervisionPage /> },
+              { path: 'admin/services-perso', element: <AdminCustomServicesPage /> },
+              { path: 'admin/comptes', element: <AdminAccountsPage /> },
+              { path: 'admin/finances', element: <AdminFinancesPage /> },
+            ],
           },
         ],
       },
