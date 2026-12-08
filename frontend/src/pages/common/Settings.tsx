@@ -7,7 +7,13 @@ import { Download } from 'lucide-react'
 /** Paramètres : notifications, install PWA, à propos. */
 export default function SettingsPage() {
   const toast = useToast()
-  const [notif, setNotif] = useState(true)
+  const [notif, setNotif] = useState(() => localStorage.getItem('relais_notif_pref') !== 'off')
+
+  const toggleNotif = (v: boolean) => {
+    setNotif(v)
+    localStorage.setItem('relais_notif_pref', v ? 'on' : 'off')
+    toast('success', v ? 'Notifications activées.' : 'Notifications désactivées.')
+  }
 
   const isStandalone = window.matchMedia('(display-mode: standalone)').matches
 
@@ -36,7 +42,7 @@ export default function SettingsPage() {
           <input
             type="checkbox"
             checked={notif}
-            onChange={(e) => setNotif(e.target.checked)}
+            onChange={(e) => toggleNotif(e.target.checked)}
             className="h-6 w-6 accent-nuit-900"
           />
         </label>
