@@ -9,7 +9,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       // Active le SW aussi en `npm run dev` : sans lui, Chrome ne propose
       // jamais l'installation (beforeinstallprompt ne se déclenche pas).
       devOptions: { enabled: true },
