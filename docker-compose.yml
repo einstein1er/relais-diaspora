@@ -4,6 +4,8 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: relais-app
+    volumes:
+      - ./backend:/var/www/html
     restart: unless-stopped
     env_file:
       - ./backend/.env
