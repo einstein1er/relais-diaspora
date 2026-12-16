@@ -1,0 +1,412 @@
+openapi: 3.1.0
+info:
+  title: Relais Diaspora API
+  version: 1.0.0
+  description: API du backend Laravel (identité, demandes, offres, missions, chat, paiements, modération).
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Développement local
+tags:
+  - name: Auth
+  - name: Requests
+  - name: Offers
+  - name: Missions
+  - name: Messaging
+  - name: Payments
+  - name: Moderation
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum
+  schemas:
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        pseudo: { type: string }
+        email: { type: string }
+        role: { type: string, enum: [client, provider, admin] }
+        status: { type: string, enum: [active, restricted] }
+    Request:
+      type: object
+      properties:
+        id: { type: integer }
+        type: { type: string, enum: [course, service, house, construction] }
+        title: { type: string }
+        description: { type: string, nullable: true }
+        location_text: { type: string, nullable: true }
+        budget_cap_xof: { type: integer, nullable: true }
+        deadline_at: { type: string, format: date-time, nullable: true }
+        state: { type: string, enum: [published, assigned, cancelled] }
+    Offer:
+      type: object
+      properties:
+        id: { type: integer }
+        request_id: { type: integer }
+        provider_id: { type: integer }
+        price_xof: { type: integer }
+        delay_hours: { type: integer }
+        message: { type: string, nullable: true }
+        status: { type: string, enum: [pending, accepted, rejected] }
+    Mission:
+      type: object
+      properties:
+        id: { type: integer }
+        request_id: { type: integer }
+        offer_id: { type: integer }
+        client_id: { type: integer }
+        provider_id: { type: integer }
+        state: { type: string, enum: [assigned, in_progress, proof_uploaded, en_route, delivered, confirmed, cancelled] }
+    Message:
+      type: object
+      properties:
+        id: { type: integer }
+        mission_id: { type: integer }
+        sender_id: { type: integer }
+        body: { type: string }
+        was_masked: { type: boolean }
+        created_at: { type: string, format: date-time }
+    Payment:
+      type: object
+      properties:
+        id: { type: integer }
+        mission_id: { type: integer }
+        amount_xof: { type: integer }
+        state: { type: string, enum: [initiated, escrowed, released, refunded, disputed] }
+security:
+  - bearerAuth: []
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Inscription d'un utilisateur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pseudo, email, phone, password, role]
+              properties:
+                pseudo: { type: string }
+                email: { type: string }
+                phone: { type: string }
+                password: { type: string }
+                role: { type: string, enum: [client, provider] }
+      responses:
+        '201': { description: Utilisateur créé }
+  /auth/otp:
+    post:
+      tags: [Auth]
+      summary: Demande d'OTP
+      responses:
+        '200': { description: OTP envoyé }
+  /auth/otp/verify:
+    post:
+      tags: [Auth]
+      summary: Vérification OTP
+      responses:
+        '200': { description: Vérifié }
+  /providers/{id}/validate:
+    post:
+      tags: [Auth]
+      summary: Validation d'un intervenant (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Intervenant validé }
+  /requests:
+    get:
+      tags: [Requests]
+      summary: Liste des demandes
+      responses:
+        '200':
+          description: Liste paginée
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Request' }
+    post:
+      tags: [Requests]
+      summary: Créer une demande
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, title]
+              properties:
+                type: { type: string }
+                title: { type: string }
+                description: { type: string }
+                location_text: { type: string }
+                budget_cap_xof: { type: integer }
+                deadline_at: { type: string, format: date-time }
+                details: { type: object }
+      responses:
+        '201': { description: Demande créée }
+  /requests/{id}:
+    get:
+      tags: [Requests]
+      summary: Détail d'une demande
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Détail }
+  /requests/{id}/offers:
+    get:
+      tags: [Offers]
+      summary: Offres d'une demande (client)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Liste des offres }
+    post:
+      tags: [Offers]
+      summary: Soumettre une offre (intervenant validé)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [price_xof, delay_hours]
+              properties:
+                price_xof: { type: integer }
+                delay_hours: { type: integer }
+                message: { type: string }
+      responses:
+        '201': { description: Offre créée }
+        '422': { description: Intervenant non validé ou données invalides }
+  /offers/{id}/accept:
+    post:
+      tags: [Offers]
+      summary: Accepter une offre (client)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '201': { description: Mission créée }
+  /missions:
+    get:
+      tags: [Missions]
+      summary: Mes missions
+      responses:
+        '200': { description: Liste des missions }
+  /missions/{id}:
+    get:
+      tags: [Missions]
+      summary: Détail d'une mission
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Détail }
+  /missions/{id}/steps:
+    post:
+      tags: [Missions]
+      summary: Déclarer une étape (intervenant)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [state]
+              properties:
+                state: { type: string, enum: [in_progress, proof_uploaded, en_route] }
+                note: { type: string }
+      responses:
+        '200': { description: Étape déclarée }
+        '422': { description: Transition non autorisée }
+  /missions/{id}/deliver:
+    post:
+      tags: [Missions]
+      summary: Valider la livraison avec code
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, minLength: 6, maxLength: 6 }
+      responses:
+        '200': { description: Livraison validée }
+  /missions/{id}/messages:
+    get:
+      tags: [Messaging]
+      summary: Messages d'une mission
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Liste des messages }
+    post:
+      tags: [Messaging]
+      summary: Envoyer un message
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, maxLength: 1000 }
+      responses:
+        '201': { description: Message envoyé }
+        '403': { description: Compte restreint }
+  /payments:
+    post:
+      tags: [Payments]
+      summary: Initier un paiement (idempotent)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mission_id, idempotency_key]
+              properties:
+                mission_id: { type: integer }
+                idempotency_key: { type: string }
+      responses:
+        '201': { description: Paiement initié }
+  /payments/{id}:
+    get:
+      tags: [Payments]
+      summary: Détail d'un paiement
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Détail }
+  /payments/{id}/confirm:
+    post:
+      tags: [Payments]
+      summary: Confirmer un paiement (double confirmation)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [otp]
+              properties:
+                otp: { type: string, minLength: 6, maxLength: 6 }
+      responses:
+        '200': { description: Confirmation enregistrée }
+  /payments/{id}/dispute:
+    post:
+      tags: [Payments]
+      summary: Ouvrir un litige
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string }
+      responses:
+        '201': { description: Litige ouvert }
+  /simulator/{id}/success:
+    post:
+      tags: [Payments]
+      summary: Simuler un succès PSP (dev uniquement)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Paiement escrowé }
+  /webhooks/psp:
+    post:
+      tags: [Payments]
+      summary: Webhook PSP (signature HMAC)
+      security: []
+      responses:
+        '200': { description: Webhook traité }
+        '401': { description: Signature invalide }
+  /alerts:
+    get:
+      tags: [Moderation]
+      summary: Alertes de modération (responsable)
+      responses:
+        '200': { description: Liste des alertes }
+  /disputes/{id}/resolve:
+    post:
+      tags: [Moderation]
+      summary: Résoudre un litige (responsable)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [pay, refund] }
+                note: { type: string }
+      responses:
+        '200': { description: Litige résolu }

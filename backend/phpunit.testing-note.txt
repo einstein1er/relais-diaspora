@@ -1,0 +1,2 @@
+Tests Feature : utilisez PostgreSQL (pas SQLite) car le journal en ajout seul et jsonb sont des fonctions PostgreSQL.
+Dans phpunit.xml : <env name="DB_CONNECTION" value="pgsql"/> et <env name="DB_DATABASE" value="relais_test"/>.
