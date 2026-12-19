@@ -13,6 +13,7 @@ import { RequestBadge } from '@/components/StatusBadge'
 import { RequestDetailsSummary, requestServiceLabel } from '@/components/RequestDetails'
 import { useToast } from '@/components/Toast'
 import { useOnline } from '@/lib/offline'
+import { TeamScene } from '@/components/Illustrations'
 import { formatXof, formatDate, timeAgo } from '@/lib/format'
 import { ShoppingCart, Wrench, Home as HomeIcon, Building2, MapPin, CalendarDays, HandCoins, ShieldAlert } from 'lucide-react'
 
@@ -116,7 +117,11 @@ export default function AvailableRequestsPage() {
       ) : isError ? (
         <ErrorState onRetry={() => refetch()} />
       ) : filtered.length === 0 ? (
-        <EmptyState title="Aucune demande" message="Revenez plus tard — de nouvelles missions sont publiées chaque jour." />
+        <EmptyState
+          title="Aucune demande"
+          message="Revenez plus tard — de nouvelles missions sont publiées chaque jour."
+          illustration={<div className="w-44"><TeamScene /></div>}
+        />
       ) : (
         <ul className="space-y-3">
           {filtered.map((r) => {

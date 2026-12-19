@@ -3,13 +3,15 @@ import { Link } from 'react-router-dom'
 import { Inbox, TriangleAlert } from 'lucide-react'
 import { Button } from './Button'
 
-/** État vide illustré (motif pagne discret en fond). */
-export function EmptyState({ title, message, action }: { title: string; message?: string; action?: ReactNode }) {
+/** État vide illustré (motif pagne discret en fond, illustration animée possible). */
+export function EmptyState({ title, message, action, illustration }: { title: string; message?: string; action?: ReactNode; illustration?: ReactNode }) {
   return (
     <div className="pagne-bg-dark flex flex-col items-center rounded-2xl border border-dashed border-sable-200 bg-white/60 px-6 py-12 text-center">
-      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-sable-100 text-encre-400">
-        <Inbox className="h-7 w-7" />
-      </div>
+      {illustration ?? (
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-sable-100 text-encre-400">
+          <Inbox className="h-7 w-7" />
+        </div>
+      )}
       <h3 className="mt-4 font-display text-lg font-bold text-encre-900">{title}</h3>
       {message && <p className="mt-1 max-w-xs text-sm text-encre-600">{message}</p>}
       {action && <div className="mt-5">{action}</div>}

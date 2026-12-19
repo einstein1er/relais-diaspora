@@ -8,6 +8,7 @@ import { Badge } from '@/components/Badge'
 import { ListSkeleton, EmptyState, ErrorState } from '@/components/States'
 import { RequestBadge } from '@/components/StatusBadge'
 import { formatXof, timeAgo } from '@/lib/format'
+import { DeliveryScene, JourneyScene, ParcelScene } from '@/components/Illustrations'
 import { ShoppingCart, Wrench, Home as HomeIcon, Building2, Plus, ArrowRight, Search } from 'lucide-react'
 import type { RequestType } from '@/api/types'
 
@@ -33,27 +34,32 @@ export default function HomePage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <Card hero className="p-6">
-        <p className="text-sm font-semibold text-soleil-300">Bonjour,</p>
-        <h1 className="mt-1 font-display text-2xl font-bold sm:text-3xl">{user?.pseudo}</h1>
-        <p className="mt-1 text-sm text-white/75">
-          {isClient ? 'Vos missions, suivies et payées en confiance.' : 'Vos missions en cours et vos prochaines opportunités.'}
-        </p>
-        {isClient ? (
-          <Link
-            to="/app/demandes/nouvelle"
-            className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-2xl bg-soleil-500 px-5 font-bold text-nuit-950 transition-colors hover:bg-soleil-400"
-          >
-            <Plus className="h-5 w-5" aria-hidden="true" /> Nouvelle demande
-          </Link>
-        ) : user?.role === 'provider' ? (
-          <Link
-            to="/app/intervenant/demandes"
-            className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-2xl bg-soleil-500 px-5 font-bold text-nuit-950 transition-colors hover:bg-soleil-400"
-          >
-            <Search className="h-5 w-5" aria-hidden="true" /> Voir les demandes à pourvoir
-          </Link>
-        ) : null}
+      <Card hero className="flex items-center gap-5 p-6">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-soleil-300">Bonjour,</p>
+          <h1 className="mt-1 font-display text-2xl font-bold sm:text-3xl">{user?.pseudo}</h1>
+          <p className="mt-1 text-sm text-white/75">
+            {isClient ? 'Vos missions, suivies et payées en confiance.' : 'Vos missions en cours et vos prochaines opportunités.'}
+          </p>
+          {isClient ? (
+            <Link
+              to="/app/demandes/nouvelle"
+              className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-2xl bg-soleil-500 px-5 font-bold text-nuit-950 transition-colors hover:bg-soleil-400"
+            >
+              <Plus className="h-5 w-5" aria-hidden="true" /> Nouvelle demande
+            </Link>
+          ) : user?.role === 'provider' ? (
+            <Link
+              to="/app/intervenant/demandes"
+              className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-2xl bg-soleil-500 px-5 font-bold text-nuit-950 transition-colors hover:bg-soleil-400"
+            >
+              <Search className="h-5 w-5" aria-hidden="true" /> Voir les demandes à pourvoir
+            </Link>
+          ) : null}
+        </div>
+        <div className="hidden w-36 shrink-0 sm:block lg:w-44" aria-hidden="true">
+          <DeliveryScene />
+        </div>
       </Card>
 
       {/* Raccourcis 4 types — client uniquement */}
@@ -91,7 +97,11 @@ export default function HomePage() {
         ) : missions.isError ? (
           <ErrorState onRetry={() => missions.refetch()} />
         ) : activeMissions.length === 0 ? (
-          <EmptyState title="Aucune mission en cours" message="Publiez une demande et un intervenant vous répondra." />
+          <EmptyState
+            title="Aucune mission en cours"
+            message="Publiez une demande et un intervenant vous répondra."
+            illustration={<div className="w-44"><JourneyScene /></div>}
+          />
         ) : (
           <ul className="space-y-3">
             {activeMissions.slice(0, 3).map((m) => (
@@ -126,7 +136,11 @@ export default function HomePage() {
         {requests.isLoading ? (
           <ListSkeleton rows={2} />
         ) : myRequests.length === 0 ? (
-          <EmptyState title="Aucune demande" message="Vos demandes publiées apparaîtront ici." />
+          <EmptyState
+            title="Aucune demande"
+            message="Vos demandes publiées apparaîtront ici."
+            illustration={<div className="w-44"><ParcelScene /></div>}
+          />
         ) : (
           <ul className="space-y-3">
             {myRequests.slice(0, 3).map((r) => (

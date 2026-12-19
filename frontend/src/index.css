@@ -248,6 +248,183 @@ h1, h2, h3, .font-display {
   will-change: transform;
 }
 
+/* ================= Illustrations animées de l'espace (il-*) ================= */
+
+/* Roues : rotation continue autour de leur centre */
+@keyframes il-spin {
+  to { transform: rotate(360deg); }
+}
+.il-wheel {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: il-spin 1.1s linear infinite;
+}
+
+/* Moto : léger rebond + vibration */
+@keyframes il-bike {
+  0%, 100% { transform: translateY(0); }
+  30%      { transform: translateY(-2.5px); }
+  60%      { transform: translateY(0.5px); }
+}
+.il-bike { animation: il-bike 0.9s ease-in-out infinite; }
+
+/* Colis sur la moto : petit saut régulier */
+@keyframes il-parcel {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50%      { transform: translateY(-5px) rotate(-4deg); }
+}
+.il-parcel {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: il-parcel 0.9s ease-in-out infinite;
+}
+
+/* Ombre du véhicule : pulse synchronisé */
+@keyframes il-shadow {
+  0%, 100% { transform: scaleX(1); opacity: 0.12; }
+  50%      { transform: scaleX(0.92); opacity: 0.08; }
+}
+.il-shadow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: il-shadow 0.9s ease-in-out infinite;
+}
+
+/* Traits de vitesse : défilent vers la gauche */
+@keyframes il-speed {
+  from { transform: translateX(14px); opacity: 0; }
+  30%   { opacity: 1; }
+  to   { transform: translateX(-30px); opacity: 0; }
+}
+.il-speeds line { animation: il-speed 1.1s linear infinite; }
+.il-speeds line:nth-child(2) { animation-delay: 0.35s; }
+.il-speeds line:nth-child(3) { animation-delay: 0.7s; }
+
+/* Fumée d'échappement : monte et s'estompe */
+@keyframes il-smoke {
+  0%   { transform: translate(0, 0) scale(0.6); opacity: 0.7; }
+  100% { transform: translate(-18px, -34px) scale(1.5); opacity: 0; }
+}
+.il-smoke circle { animation: il-smoke 1.8s ease-out infinite; }
+.il-smoke circle:nth-child(2) { animation-delay: 0.6s; }
+.il-smoke circle:nth-child(3) { animation-delay: 1.2s; }
+
+/* Nuage : dérive lente */
+@keyframes il-cloud {
+  0%, 100% { transform: translateX(0); }
+  50%      { transform: translateX(10px); }
+}
+.il-cloud { animation: il-cloud 6s ease-in-out infinite; }
+
+/* Remise de colis : arc de gauche à droite puis retour */
+@keyframes il-handoff {
+  0%   { transform: translate(-34px, 14px) rotate(-10deg); opacity: 0; }
+  15%  { opacity: 1; }
+  50%  { transform: translate(0px, -16px) rotate(0deg); }
+  85%  { opacity: 1; }
+  100% { transform: translate(34px, 14px) rotate(10deg); opacity: 0; }
+}
+.il-handoff {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: il-handoff 2.8s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+
+/* Coche de réussite : pop en fin de trajet */
+@keyframes il-check {
+  0%, 55%  { transform: scale(0); opacity: 0; }
+  70%      { transform: scale(1.2); opacity: 1; }
+  80%, 100% { transform: scale(1); opacity: 1; }
+}
+.il-check {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0);
+  animation: il-check 2.8s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
+/* Point voyageur sur le parcours : halo qui pulse */
+.il-traveler { filter: drop-shadow(0 0 6px rgba(232, 163, 61, 0.8)); }
+@keyframes il-ring {
+  0%   { transform: scale(0.8); opacity: 0.8; }
+  100% { transform: scale(2); opacity: 0; }
+}
+.il-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: il-ring 2s ease-out infinite;
+}
+
+/* Pièces : montent en boucle, décalées */
+@keyframes il-coin {
+  0%   { transform: translateY(0); opacity: 0; }
+  20%  { opacity: 1; }
+  80%  { opacity: 1; }
+  100% { transform: translateY(-52px); opacity: 0; }
+}
+.il-coin { animation: il-coin 2.6s ease-in infinite; }
+.il-coins > .il-coin:nth-child(2) { animation-delay: 0.85s; }
+.il-coins > .il-coin:nth-child(3) { animation-delay: 1.7s; }
+
+/* Étincelles : clignotement doux */
+@keyframes il-spark {
+  0%, 100% { transform: scale(0.7); opacity: 0.4; }
+  50%      { transform: scale(1.15); opacity: 1; }
+}
+.il-spark { transform-box: fill-box; transform-origin: center; animation: il-spark 2.4s ease-in-out infinite; }
+.il-spark path:nth-child(2) { animation-delay: 1.2s; }
+
+/* Personnes : respiration très légère */
+@keyframes il-breathe {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-2px); }
+}
+.il-person-l, .il-person-r { animation: il-breathe 3.4s ease-in-out infinite; }
+.il-person-r { animation-delay: 0.4s; }
+
+/* Bouclier confiance : pose avec ressort puis halo */
+@keyframes il-shield {
+  0%   { transform: scale(0.4) translateY(10px); opacity: 0; }
+  60%  { transform: scale(1.1) translateY(-2px); opacity: 1; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+.il-shield {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0.4);
+  animation: il-shield 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) 0.3s forwards;
+}
+
+/* Carton : pose puis flottement d'ambiance */
+@keyframes il-box-in {
+  0%   { transform: translateY(16px) scale(0.92); opacity: 0; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes il-box-float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-4px); }
+}
+.il-parcel-box {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation:
+    il-box-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both,
+    il-box-float 4s ease-in-out 1.2s infinite;
+}
+
+/* Avion de livraison : traverse en diagonale */
+@keyframes il-plane {
+  0%   { transform: translate(0, 0) rotate(-6deg); opacity: 0; }
+  15%  { opacity: 1; }
+  85%  { opacity: 1; }
+  100% { transform: translate(70px, -34px) rotate(-6deg); opacity: 0; }
+}
+.il-plane {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: il-plane 4s ease-in-out infinite;
+}
+
 /* Accessibilité : tout s'affiche directement, sans animation */
 @media (prefers-reduced-motion: reduce) {
   .wl-logo-in, .wl-glow, .wl-breathe, .wl-clip-rect, .wl-pop-dot,
@@ -260,4 +437,13 @@ h1, h2, h3, .font-display {
   .wl-clip-rect { transform: scaleX(1) !important; }
   .wl-word { transform: translateY(0) !important; }
   .wl-envelope { opacity: 1 !important; }
+
+  /* Illustrations : état final visible, statique */
+  .il-wheel, .il-bike, .il-parcel, .il-shadow, .il-speeds line, .il-smoke circle,
+  .il-cloud, .il-handoff, .il-check, .il-ring, .il-coin, .il-spark,
+  .il-person-l, .il-person-r, .il-shield, .il-parcel-box, .il-plane {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }

@@ -9,6 +9,7 @@ import { Input } from '@/components/Input'
 import { ListSkeleton, ErrorState, EmptyState } from '@/components/States'
 import { useToast } from '@/components/Toast'
 import { formatDate, formatXof, timeAgo } from '@/lib/format'
+import { WalletScene } from '@/components/Illustrations'
 import { Wallet as WalletIcon, ArrowDownToLine, TrendingUp, TrendingDown, Receipt, Search, ChevronRight } from 'lucide-react'
 
 const kindMeta: Record<string, { label: string; icon: typeof TrendingUp; cls: string }> = {
@@ -223,6 +224,7 @@ export default function WalletPage() {
           <EmptyState
             title={wallet.entries.length === 0 ? 'Aucun mouvement' : 'Aucun résultat'}
             message={wallet.entries.length === 0 ? 'Vos paiements et gains apparaîtront ici.' : 'Essayez un autre filtre ou une autre recherche.'}
+            illustration={wallet.entries.length === 0 ? <div className="w-44"><WalletScene /></div> : undefined}
           />
         ) : (
           <ul className="divide-y divide-sable-100">

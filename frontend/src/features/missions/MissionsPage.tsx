@@ -9,6 +9,7 @@ import { Avatar } from '@/components/Avatar'
 import { ListSkeleton, EmptyState, ErrorState } from '@/components/States'
 import { MissionBadge } from '@/components/StatusBadge'
 import { formatXof } from '@/lib/format'
+import { DeliveryScene } from '@/components/Illustrations'
 import { ClipboardList } from 'lucide-react'
 
 export default function MissionsPage() {
@@ -89,6 +90,7 @@ export default function MissionsPage() {
         <EmptyState
           title="Aucune mission"
           message="Vos missions attribuées apparaîtront ici, avec leur suivi en temps réel."
+          illustration={<div className="w-44"><DeliveryScene /></div>}
           action={user?.role === 'client'
             ? <Link to="/app/demandes/nouvelle" className="text-sm font-bold text-nuit-900 underline">Publier une demande</Link>
             : user?.role === 'provider'

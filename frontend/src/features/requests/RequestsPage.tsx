@@ -8,6 +8,7 @@ import { ListSkeleton, EmptyState, ErrorState } from '@/components/States'
 import { RequestBadge } from '@/components/StatusBadge'
 import { requestServiceLabel } from '@/components/RequestDetails'
 import { formatXof, timeAgo } from '@/lib/format'
+import { HandOverScene } from '@/components/Illustrations'
 import { ShoppingCart, Wrench, Home as HomeIcon, Building2, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { ListToolbar } from '@/components/ListToolbar'
@@ -94,6 +95,7 @@ export default function RequestsPage() {
         <EmptyState
           title="Aucune demande"
           message="Publiez votre première demande en moins de 3 minutes."
+          illustration={<div className="w-44"><HandOverScene /></div>}
           action={<Button size="sm" onClick={() => navigate('/app/demandes/nouvelle')}>Publier</Button>}
         />
       ) : (
