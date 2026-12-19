@@ -43,11 +43,14 @@
 html {
   font-size: 16px;
   -webkit-tap-highlight-color: transparent;
+  /* Aucun débordement horizontal : `clip` (pas `hidden`) préserve position: sticky */
+  overflow-x: clip;
 }
 
 body {
   @apply bg-sable-50 text-encre-900 font-sans antialiased;
   min-height: 100dvh;
+  overflow-x: clip;
   overflow-wrap: break-word;
 }
 
@@ -87,7 +90,174 @@ h1, h2, h3, .font-display {
   }
 }
 
-/* Scrollbar discrète */
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: var(--color-sable-200); border-radius: 8px; }
-::-webkit-scrollbar-track { background: transparent; }
+/* Défilement conservé, barre de défilement native masquée (fini la bande latérale) */
+* {
+  scrollbar-width: none;
+}
+::-webkit-scrollbar {
+  display: none;
+}
+
+/* ================= Ambiance — flottement (réutilisé par l'accueil) ================= */
+@keyframes onb-float {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50%      { transform: translate3d(0, -18px, 0) scale(1.06); }
+}
+.onb-float { animation: onb-float 8s ease-in-out infinite; }
+
+/* ================= Écran d'accueil animé (welcome) ================= */
+
+/* --- Logo : entrée ressort + halo + respiration --- */
+@keyframes wl-logo-in {
+  0%   { transform: scale(0.5); opacity: 0; }
+  60%  { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes wl-glow {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50%      { opacity: 1;    transform: scale(1.08); }
+}
+@keyframes wl-breathe {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.045); }
+}
+.wl-logo-in   { animation: wl-logo-in 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 0.05s both; }
+.wl-glow      { animation: wl-glow 2.4s ease-in-out 0.8s infinite; }
+.wl-breathe   { animation: wl-breathe 4.5s ease-in-out 3s infinite; transform-origin: center; }
+
+/* --- Scène SVG : trajet qui se dessine --- */
+@keyframes wl-clip-draw {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+.wl-clip-rect {
+  transform-box: fill-box;
+  transform-origin: left center;
+  transform: scaleX(0);
+  animation: wl-clip-draw 1.15s cubic-bezier(0.45, 0, 0.25, 1) 0.5s forwards;
+}
+@keyframes wl-pop-dot {
+  0%   { transform: scale(0); opacity: 0; }
+  70%  { transform: scale(1.25); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.wl-pop-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0);
+  opacity: 0;
+  animation: wl-pop-dot 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.45s forwards;
+}
+
+/* Enveloppe : visible quand animateMotion démarre, flottement léger ensuite */
+@keyframes wl-env-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.wl-envelope { animation: wl-env-in 0.3s ease-out 0.85s both; }
+@keyframes wl-env-float {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50%      { transform: translateY(-4px) rotate(4deg); }
+}
+.wl-envelope-inner { animation: wl-env-float 3.2s ease-in-out 2.6s infinite; transform-origin: center; transform-box: fill-box; }
+
+/* Repère de lieu : onde de pulsation */
+@keyframes wl-pin-pulse {
+  0%   { transform: scale(1); }
+  35%  { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+@keyframes wl-pin-glow {
+  0%   { transform: scale(0.7); opacity: 0.7; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+.wl-pin {
+  transform-box: fill-box;
+  transform-origin: 50% 88%;
+  animation: wl-pin-pulse 1.6s cubic-bezier(0.22, 1, 0.36, 1) 2.3s infinite;
+}
+.wl-pin-glow {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: wl-pin-glow 1.8s ease-out 2.3s infinite;
+}
+
+/* --- Titre mot par mot (masque de révélation) --- */
+@keyframes wl-word-up {
+  from { transform: translateY(110%); }
+  to   { transform: translateY(0); }
+}
+.wl-mask { display: inline-block; overflow: hidden; vertical-align: bottom; padding-bottom: 0.08em; margin-bottom: -0.08em; }
+.wl-word { display: inline-block; transform: translateY(110%); animation: wl-word-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.wl-words .wl-mask:nth-child(1) .wl-word { animation-delay: 1.15s; }
+.wl-words .wl-mask:nth-child(2) .wl-word { animation-delay: 1.28s; }
+.wl-words .wl-mask:nth-child(3) .wl-word { animation-delay: 1.41s; }
+.wl-words .wl-mask:nth-child(4) .wl-word { animation-delay: 1.54s; }
+
+/* --- Sous-titre + chips services en cascade --- */
+@keyframes wl-soft-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.wl-soft { opacity: 0; animation: wl-soft-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.wl-soft-1 { animation-delay: 1.7s; }
+.wl-soft-2 { animation-delay: 1.85s; }
+.wl-chips > * {
+  opacity: 0;
+  animation: wl-soft-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.wl-chips > *:nth-child(1) { animation-delay: 1.9s; }
+.wl-chips > *:nth-child(2) { animation-delay: 2.05s; }
+.wl-chips > *:nth-child(3) { animation-delay: 2.2s; }
+.wl-chips > *:nth-child(4) { animation-delay: 2.35s; }
+
+/* --- Liens discrets en fin d'animation --- */
+.wl-links {
+  opacity: 0;
+  transform: translateY(10px);
+  animation: wl-soft-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) 2.5s forwards;
+}
+.wl-links-bottom { animation-delay: 2.7s; }
+
+/* --- Cœurs flottants --- */
+@keyframes wl-heart {
+  0%   { transform: translateY(0) scale(0.6); opacity: 0; }
+  20%  { opacity: 0.55; }
+  100% { transform: translateY(-90px) scale(1.1); opacity: 0; }
+}
+.wl-heart {
+  position: absolute;
+  color: #e8a33d;
+  opacity: 0;
+  animation: wl-heart 7s ease-in infinite;
+  pointer-events: none;
+}
+.wl-heart:nth-child(1) { left: 12%; top: 30%; animation-delay: 1s;  font-size: 14px; }
+.wl-heart:nth-child(2) { left: 82%; top: 36%; animation-delay: 3.4s; font-size: 11px; }
+.wl-heart:nth-child(3) { left: 20%; top: 58%; animation-delay: 5.2s; font-size: 12px; }
+.wl-heart:nth-child(4) { left: 76%; top: 62%; animation-delay: 2.2s; font-size: 15px; }
+
+/* --- Carte illustration : flottement d'ambiance après l'entrée --- */
+.wl-card-float { animation: onb-float 6s ease-in-out 3s infinite; }
+
+/* --- Parallaxe du motif zigzag (transform piloté en JS) --- */
+.wl-parallax {
+  position: absolute;
+  inset: -8%;
+  will-change: transform;
+}
+
+/* Accessibilité : tout s'affiche directement, sans animation */
+@media (prefers-reduced-motion: reduce) {
+  .wl-logo-in, .wl-glow, .wl-breathe, .wl-clip-rect, .wl-pop-dot,
+  .wl-envelope, .wl-envelope-inner, .wl-pin, .wl-pin-glow,
+  .wl-word, .wl-soft, .wl-chips > *, .wl-links, .wl-heart, .wl-card-float {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .wl-clip-rect { transform: scaleX(1) !important; }
+  .wl-word { transform: translateY(0) !important; }
+  .wl-envelope { opacity: 1 !important; }
+}

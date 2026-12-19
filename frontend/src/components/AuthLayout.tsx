@@ -31,7 +31,9 @@ export function AuthLayout({
           <img
             src={illustration}
             alt=""
-            className="w-full max-w-md rounded-3xl bg-white/95 p-4 shadow-2xl"
+            width="320"
+            height="220"
+            className="aspect-[16/11] w-full max-w-md rounded-3xl bg-white/95 object-contain p-4 shadow-2xl"
           />
         </div>
 
@@ -42,7 +44,7 @@ export function AuthLayout({
       </aside>
 
       {/* Colonne formulaire */}
-      <main className="flex flex-col bg-sable-50 px-4 py-8 sm:px-8">
+      <main className="flex flex-col bg-sable-50 px-4 pb-8 pt-[max(2rem,env(safe-area-inset-top))] sm:px-8">
         {/* Marque compacte — mobile */}
         <div className="mb-8 flex items-center justify-center gap-3 lg:hidden">
           <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-nuit-900 font-display text-lg font-bold text-soleil-400">

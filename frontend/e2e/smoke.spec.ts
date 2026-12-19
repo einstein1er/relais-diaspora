@@ -8,11 +8,9 @@ import { seedApp, loginAs } from './helpers'
 
 test('onboarding → connexion → tableau de bord client', async ({ page }) => {
   await page.goto('/')
-  // 3 slides d'onboarding
+  // Écran d'accueil unique (ex-slides) → accès discret « S'inscrire »
   await expect(page.getByText('Confiez, on s’en occupe')).toBeVisible()
-  await page.getByRole('button', { name: 'Suivant' }).click()
-  await page.getByRole('button', { name: 'Suivant' }).click()
-  await page.getByRole('button', { name: 'Créer un compte' }).click()
+  await page.getByRole('button', { name: 'S’inscrire' }).click()
   await expect(page).toHaveURL(/\/inscription/)
 
   await page.getByRole('link', { name: 'Se connecter' }).click()

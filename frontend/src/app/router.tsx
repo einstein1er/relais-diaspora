@@ -3,7 +3,7 @@ import { AppLayout } from './AppLayout'
 import { RequireAuth, RequireRole, GuestOnly } from './guards'
 import { RootGate } from './RootGate'
 
-import Onboarding from '@/pages/auth/Onboarding'
+import WelcomeScreen from '@/pages/auth/WelcomeScreen'
 import LoginPage from '@/pages/auth/Login'
 import RegisterPage from '@/pages/auth/Register'
 import OtpPage from '@/pages/auth/Otp'
@@ -11,6 +11,7 @@ import ProfilePage from '@/pages/common/Profile'
 import SettingsPage from '@/pages/common/Settings'
 import NotificationsPage from '@/pages/common/NotificationsPage'
 import WhatsNewPage from '@/pages/common/WhatsNew'
+import PhonePreview from '@/pages/common/PhonePreview'
 import NotFound from '@/pages/common/NotFound'
 
 import HomePage from '@/features/home/HomePage'
@@ -35,9 +36,10 @@ import AdminAccountsPage from '@/features/staff/AdminAccountsPage'
 import AdminFinancesPage from '@/features/staff/AdminFinancesPage'
 
 const router = createBrowserRouter([
-  // Entrée : onboarding (invité) ou app (connecté)
+  // Entrée : écran d'accueil animé (invité) — l'app est derrière /app
   { path: '/', element: <RootGate /> },
-  { path: '/bienvenue', element: <Onboarding /> },
+  { path: '/bienvenue', element: <WelcomeScreen /> },
+  { path: '/preview', element: <PhonePreview /> },
 
   // Pages réservées aux invités
   {

@@ -195,7 +195,7 @@ export function AppLayout() {
       {/* Contenu */}
       <div className="flex min-h-dvh min-w-0 flex-1 flex-col lg:pl-64">
         {/* Barre supérieure : cloche de notifications à droite (menu déroulant) */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-end gap-2 border-b border-sable-200/70 bg-sable-50/90 px-4 backdrop-blur sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-30 flex min-h-14 items-center justify-end gap-2 border-b border-sable-200/70 bg-sable-50/90 px-4 pb-2 pt-[env(safe-area-inset-top)] backdrop-blur sm:px-6 lg:px-8">
           <div className="relative">
             {notifOpen && (
               <div className="fixed inset-0 z-40" onClick={() => setNotifOpen(false)} aria-hidden="true" />
@@ -248,7 +248,7 @@ export function AppLayout() {
         </header>
 
         {!online && (
-          <div className="sticky top-14 z-30 flex items-center justify-center gap-2 bg-soleil-500 px-4 py-2 text-sm font-bold text-nuit-950" role="alert">
+          <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30 flex items-center justify-center gap-2 bg-soleil-500 px-4 py-2 text-sm font-bold text-nuit-950" role="alert">
             <WifiOff className="h-4 w-4" aria-hidden="true" />
             Vous êtes hors connexion — les actions d'envoi sont suspendues.
           </div>

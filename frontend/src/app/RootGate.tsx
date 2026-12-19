@@ -1,11 +1,10 @@
-import Onboarding from '@/pages/auth/Onboarding'
+import WelcomeScreen from '@/pages/auth/WelcomeScreen'
 
 /**
- * Porte d'entrée `/` : les 3 slides d'accueil s'affichent à CHAQUE
- * lancement de l'app (PWA start_url = `/`), connecté ou non.
- * - session < 1 h → le slide final propose « Accéder à mon espace » ;
- * - session expirée → le jeton a été purgé au démarrage, retour à la connexion.
+ * Porte d'entrée `/` : écran d'accueil animé unique (ex-slides)
+ * affiché à chaque lancement de l'app (PWA start_url = `/`).
+ * Les accès sont adaptés à l'état de session (invité / connecté).
  */
 export function RootGate() {
-  return <Onboarding />
+  return <WelcomeScreen />
 }

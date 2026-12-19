@@ -18,7 +18,7 @@ const news = [
     icon: ShieldCheck,
     tag: 'Sécurité',
     title: 'Session de 1 heure',
-    text: 'L’application affiche les slides à chaque lancement et déconnecte automatiquement après 1 h d’absence.',
+    text: 'L’application affiche son écran d’accueil animé à chaque lancement et déconnecte automatiquement après 1 h d’absence.',
   },
   {
     icon: Sparkles,

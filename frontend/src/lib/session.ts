@@ -2,9 +2,9 @@ import { tokenStore } from '@/api/client'
 
 /**
  * Session applicative de 1 h (exigence produit) :
- * - chaque lancement de l'app affiche d'abord les 3 slides (RootGate),
+ * - chaque lancement de l'app affiche d'abord l'écran d'accueil animé (RootGate),
  * - si la dernière activité date de moins d'1 h → accès direct à l'espace,
- * - au-delà → session purgée, retour aux slides puis connexion.
+ * - au-delà → session purgée, retour à l'accueil puis connexion.
  * L'horodatage glisse tant que l'app est visible (utilisateur actif).
  */
 const KEY = 'relais_last_seen'

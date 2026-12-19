@@ -97,7 +97,7 @@ export default function LoginPage() {
           </Link>
         </p>
         <p className="mt-2 text-center text-xs text-encre-400">
-          Mode démo : utilisez <strong>afi@example.com</strong> ou <strong>kossi@example.com</strong> (mot de passe libre).
+          Compte démo : <strong>admin@relais.tg</strong> — mot de passe <strong>RelaisAdmin2026</strong>.
         </p>
       </Card>
     </AuthLayout>

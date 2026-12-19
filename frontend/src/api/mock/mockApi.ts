@@ -82,7 +82,7 @@ const seed = (): DB => {
   // Comptes de démonstration supprimés — l'admin crée les vrais comptes.
   // L'admin a un vrai mot de passe vérifié (le lien de partage est public).
   const users: User[] = [
-    { id: 1, pseudo: 'Admin_Relais', email: 'admin@relais.tg', role: 'admin', status: 'active', avatar_url: null, password_hash: hashPw('RelaisAdmin2024') },
+    { id: 1, pseudo: 'Admin_Relais', email: 'admin@relais.tg', role: 'admin', status: 'active', avatar_url: null, password_hash: hashPw('RelaisAdmin2026') },
   ]
 
   // Grille tarifaire des courses (CDC §11) — valeurs appliquées au milieu des fourchettes.
@@ -136,7 +136,7 @@ const load = (): DB => {
       db.withdrawals ??= []
       // Migration : l'admin seed reçoit son mot de passe si la base est ancienne.
       const admin = db.users.find((u) => u.email === 'admin@relais.tg')
-      if (admin && !admin.password_hash) admin.password_hash = hashPw('RelaisAdmin2024')
+      if (admin) admin.password_hash = hashPw('RelaisAdmin2026')
       return db
     }
   } catch { /* ignore */ }
