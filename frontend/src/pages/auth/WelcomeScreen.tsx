@@ -70,7 +70,7 @@ export default function WelcomeScreen() {
       </div>
 
       {/* Lien discret — haut droite */}
-      <div className="wl-links absolute right-4 top-[max(0.75rem,env(safe-area-inset-top))] z-10">
+      <div className="wl-links absolute right-4 top-[max(0.75rem,env(safe-area-inset-top))] z-20">
         <button
           type="button"
           onClick={() => navigate(isAuthenticated ? '/app' : '/connexion')}
@@ -163,7 +163,7 @@ export default function WelcomeScreen() {
       </main>
 
       {/* Lien discret — bas centre */}
-      <div className="wl-links wl-links-bottom relative z-10 flex justify-center pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <div className="wl-links wl-links-bottom relative z-20 flex justify-center pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         {isAuthenticated ? (
           <button
             type="button"
